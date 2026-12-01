@@ -8,13 +8,14 @@ import {
   PackNotFoundError,
   solveBaseForNet,
 } from '@kianda/core';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { verify } from 'hono/jwt';
 import { z } from 'zod';
-import { body, clientIp, jwtSecret, rateLimit, type AppEnv } from '../plugins/tenant.js';
+import { body, clientIp, jwtSecret, rateLimit, sessionToken, type AppEnv } from '../plugins/tenant.js';
 import { recordVisit } from '../services/site-visits.js';
 import { recordConnectivity } from '../services/connectivity.js';
 import { appBaseUrl } from '../services/integrations.js';
-import { getDb } from '@kianda/db';
+import { and, companies, eq, getDb, isNull, PLATFORM_NIF, platformAdmins, sql, users } from '@kianda/db';
 import { platformSettingsGet } from '../services/licence.js';
 
 const simulateBody = z
@@ -30,6 +31,25 @@ const simulateBody = z
     christmasSubsidy: z.boolean().default(false),
   })
   .refine(b => b.base !== undefined || b.targetNet !== undefined, { message: 'Indique base ou targetNet' });
+
+/** Sessão válida de um administrador da plataforma? Nunca falha: sem sessão ou sessão inválida, responde falso. */
+async function platformAdminSession(c: Context<AppEnv>): Promise<boolean> {
+  const token = sessionToken(c);
+  if (!token) return false;
+  try {
+    const claims = (await verify(token, jwtSecret(), 'HS256')) as { sub?: unknown; companyId?: unknown };
+    if (typeof claims.sub !== 'string' || typeof claims.companyId !== 'string') return false;
+    const [row] = await getDb()
+      .select({ email: platformAdmins.email })
+      .from(users)
+      .innerJoin(companies, and(eq(companies.id, users.companyId), eq(companies.nif, PLATFORM_NIF)))
+      .innerJoin(platformAdmins, eq(platformAdmins.email, sql`lower(${users.email})`))
+      .where(and(eq(users.id, claims.sub), eq(users.companyId, claims.companyId), isNull(users.disabledAt)));
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
 
 /** Rotas sem empresa: saúde, regras publicadas e simulador salarial. */
 export function publicRoutes() {
@@ -51,7 +71,8 @@ export function publicRoutes() {
         source: z.string().max(80).nullish(),
       })
       .safeParse(await body(c));
-    if (v.success) {
+    // Visitas da administração da plataforma (sessão aberta na consola) não contam.
+    if (v.success && !(await platformAdminSession(c))) {
       const host = appBaseUrl()?.replace(/^https?:\/\//, '') ?? null;
       await recordVisit(getDb(), v.data, {
         ip: clientIp(c),
