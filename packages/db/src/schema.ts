@@ -1253,6 +1253,29 @@ export const paymentRequests = pgTable(
 export const platformAdmins = pgTable('platform_admins', { email: text('email').primaryKey(), createdAt: createdAt() });
 
 /** Visitas ao site público, sem cookies: «visitor» é um hash diário (IP + navegador + segredo), irreversível e diferente a cada dia. */
+/** Falhas de ligação vistas pelos aparelhos, enviadas quando a ligação volta (sem IP nem identidade). */
+export const connectivityReports = pgTable(
+  'connectivity_reports',
+  {
+    id: id(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    recoveredAt: timestamp('recovered_at', { withTimezone: true }),
+    path: text('path').notNull(),
+    deviceOnline: boolean('device_online').notNull(),
+    serverStatus: text('server_status'),
+    tries: integer('tries').notNull().default(0),
+    device: text('device').notNull(),
+    /** Operadora da rede (do Cloudflare, no momento do envio). */
+    network: text('network'),
+    asn: integer('asn'),
+    /** Centro de dados do Cloudflare que atendeu (ex.: LAD = Luanda). */
+    colo: text('colo'),
+    country: text('country'),
+    createdAt: createdAt(),
+  },
+  t => [index('connectivity_reports_started_idx').on(t.startedAt)],
+);
+
 export const siteVisits = pgTable(
   'site_visits',
   {

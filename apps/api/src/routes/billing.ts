@@ -85,6 +85,7 @@ import { dailyReminders } from '../services/jobs.js';
 import { exportCompany, purgeCompany } from '../services/privacy.js';
 import { companyModulesOverview } from '../services/modules.js';
 import { visitsSummary } from '../services/site-visits.js';
+import { connectivitySummary } from '../services/connectivity.js';
 import { checklistFor, sendRegistrationApproved } from '../services/registration.js';
 import { maskEmail, pendingEmailChange } from '../services/email-verification.js';
 
@@ -754,6 +755,17 @@ export function platformRoutes() {
       .default(30)
       .parse(c.req.query('days') ?? undefined);
     return c.json(await visitsSummary(getDb(), days));
+  });
+
+  app.get('/v1/platform/connectivity', async c => {
+    const days = z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(90)
+      .default(30)
+      .parse(c.req.query('days') ?? undefined);
+    return c.json(await connectivitySummary(getDb(), days));
   });
 
   app.get('/v1/platform/payment-requests', async c => {

@@ -63,7 +63,17 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var tries = 0, timer = null, started = new Date();
+  var tries = 0, timer = null, started = new Date(), lastWhy = null;
+  /* Registo da falha neste aparelho; a aplicação envia-o ao servidor quando a ligação voltar (sem dados pessoais). */
+  var KEY = 'kianda_connectivity', id = started.getTime().toString(36) + Math.random().toString(36).slice(2, 7);
+  function save(patch) {
+    try {
+      var list = JSON.parse(localStorage.getItem(KEY) || '[]').filter(function (r) { return r && r.id !== id; });
+      var mine = Object.assign({ id: id, startedAt: started.toISOString(), path: location.pathname }, patch);
+      list.push(mine);
+      localStorage.setItem(KEY, JSON.stringify(list.slice(-20)));
+    } catch (e) { /* sem armazenamento: só não fica registo */ }
+  }
   var fmt = function (d) { return d.toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'medium' }); };
   $('d-time').textContent = fmt(started);
   $('d-url').textContent = location.pathname + location.search;
@@ -85,7 +95,11 @@
     $('d-tries').textContent = String(tries);
     var online = navigator.onLine !== false;
     $('d-net').textContent = online ? 'ligada' : 'desligada';
-    if (!online) { offlineCopy(); setStatus('À espera de rede. A página volta a tentar quando a ligação voltar.'); $('tips').hidden = true; return; }
+    if (!online) {
+      offlineCopy(); setStatus('À espera de rede. A página volta a tentar quando a ligação voltar.'); $('tips').hidden = true;
+      save({ deviceOnline: false, serverStatus: 'aparelho sem rede', tries: tries });
+      return;
+    }
     serverCopy();
     setStatus('A verificar o servidor…');
     var ctrl = 'AbortController' in window ? new AbortController() : null;
@@ -97,12 +111,15 @@
         if (!body || body.status !== 'ok') throw new Error('resposta inesperada');
         $('d-server').textContent = 'a responder (' + fmt(new Date()) + ')';
         setStatus('O Kianda já está a responder. A abrir a página…', true);
+        save({ deviceOnline: true, serverStatus: lastWhy, tries: tries, recoveredAt: new Date().toISOString() });
         setTimeout(function () { location.reload(); }, 800);
       })
       .catch(function (e) {
         clearTimeout(cut);
         var why = e && e.name === 'AbortError' ? 'sem resposta em 8 s' : (e && e.message && /^HTTP/.test(e.message) ? e.message : 'sem ligação ao servidor');
         $('d-server').textContent = why + ' (' + fmt(new Date()) + ')';
+        lastWhy = why;
+        save({ deviceOnline: true, serverStatus: why, tries: tries });
         setStatus('O servidor continua sem responder a partir desta rede. Voltamos a tentar sozinhos a cada 15 segundos.');
         $('tips').hidden = false;
         timer = setTimeout(check, 15000);
