@@ -9,6 +9,7 @@ const PUBLIC = new Set([
   'GET /health',
   'GET /v1/public/support',
   'POST /v1/public/visit',
+  'POST /v1/public/connectivity',
   'GET /v1/public/push-key',
   'GET /v1/packs',
   'GET /v1/packs/AO/:year',

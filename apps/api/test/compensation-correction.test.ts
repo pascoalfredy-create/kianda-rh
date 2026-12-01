@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { closeDb } from '@kianda/db';
 import { buildApp } from '../src/app.js';
 import { testClient, type InjectResponse } from './inject.js';
@@ -24,6 +24,12 @@ const snapshot = (c: any) => ({
 });
 
 describe.skipIf(!process.env.DATABASE_URL)('correcção auditada de remuneração', () => {
+  // As datas destes testes são fixas (Novembro e Dezembro de 2026): o relógio fica em meados de Novembro de 2026.
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-15T10:00:00Z'));
+  });
+  afterAll(() => vi.useRealTimers());
   let owner = '',
     other = '',
     payroll = '';

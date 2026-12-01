@@ -12,7 +12,7 @@ import {
 } from '@kianda/db';
 import { COMPANY_TABLES_PURGE_ORDER } from '../src/services/privacy.js';
 import { drainR2Deletions, removeFiles, setObjectStore, type ObjectStore } from '../src/services/storage.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { luandaDate, totp } from '@kianda/core';
 import { buildApp } from '../src/app.js';
 import { testClient, type InjectResponse } from './inject.js';
@@ -3409,6 +3409,12 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticação, perfis e fluxo de ne
   });
 
   describe('adiantamentos salariais e revisão da LGT (entrega 19)', () => {
+    // Os períodos destes testes são fixos (2026-11 a 2027-03): o relógio fica em meados de Novembro de 2026.
+    beforeAll(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-15T10:00:00Z'));
+    });
+    afterAll(() => vi.useRealTimers());
     const post = (cookie: string, url: string, payload: object = {}) =>
       app.inject({ method: 'POST', url, headers: as(cookie), payload });
     const get = (cookie: string, url: string) => app.inject({ method: 'GET', url, headers: as(cookie) });
