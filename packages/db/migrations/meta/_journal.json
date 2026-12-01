@@ -491,6 +491,13 @@
       "when": 1794611200006,
       "tag": "0069_email_change",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1794611200007,
+      "tag": "0070_connectivity_reports",
+      "breakpoints": true
     }
   ]
 }

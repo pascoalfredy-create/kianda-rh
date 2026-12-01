@@ -10,8 +10,9 @@ import {
 } from '@kianda/core';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { body, clientIp, jwtSecret, type AppEnv } from '../plugins/tenant.js';
+import { body, clientIp, jwtSecret, rateLimit, type AppEnv } from '../plugins/tenant.js';
 import { recordVisit } from '../services/site-visits.js';
+import { recordConnectivity } from '../services/connectivity.js';
 import { appBaseUrl } from '../services/integrations.js';
 import { getDb } from '@kianda/db';
 import { platformSettingsGet } from '../services/licence.js';
@@ -60,6 +61,40 @@ export function publicRoutes() {
         secret: jwtSecret(),
       });
     }
+    return c.body(null, 204, { 'cache-control': 'no-store' });
+  });
+
+  /**
+   * Falhas de ligação vistas pelo aparelho, enviadas quando a ligação volta. Sem sessão, sem IP guardado:
+   * a operadora e o centro de dados vêm do Cloudflare, para perceber se a falha foi da rede ou do servidor.
+   */
+  app.post('/v1/public/connectivity', rateLimit('connectivity', 20, 3_600_000), async c => {
+    const v = z
+      .object({
+        reports: z
+          .array(
+            z.object({
+              startedAt: z.string().max(40),
+              recoveredAt: z.string().max(40).nullish(),
+              path: z.string().max(300).default('/'),
+              deviceOnline: z.boolean(),
+              serverStatus: z.string().max(200).nullish(),
+              tries: z.number().int().min(0).max(100_000).optional(),
+            }),
+          )
+          .min(1)
+          .max(10),
+      })
+      .safeParse(await body(c));
+    if (!v.success) return c.json({ error: 'pedido_invalido' }, 400);
+    const cf = (c.req.raw as Request & { cf?: { asOrganization?: string; asn?: number; colo?: string } }).cf;
+    await recordConnectivity(getDb(), v.data.reports, {
+      ua: c.req.header('user-agent') ?? '',
+      network: cf?.asOrganization ?? null,
+      asn: typeof cf?.asn === 'number' ? cf.asn : null,
+      colo: cf?.colo ?? null,
+      country: c.req.header('cf-ipcountry')?.toUpperCase() ?? null,
+    });
     return c.body(null, 204, { 'cache-control': 'no-store' });
   });
 

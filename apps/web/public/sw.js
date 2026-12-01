@@ -1,13 +1,16 @@
 /* Kianda RH — service worker (app instalável).
  * - Ficheiros estáticos do Next (/_next/static): cache primeiro (têm hash no nome).
  * - Páginas do colaborador: rede primeiro com limite de 6 s (rede fraca); sem rede, a última versão guardada.
+ * - Falha de ligação numa página: uma segunda tentativa 1,5 s depois; só então /offline.html, que é autónoma,
+ *   distingue «sem rede» de «servidor sem resposta» e volta a tentar sozinha.
  * - /api: nunca guardado (dados sempre do servidor). O ponto sem rede é tratado pela própria página.
  * - Ao terminar sessão a página apaga a cache de páginas (dados pessoais).
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const STATIC = `kianda-static-${VERSION}`;
 const PAGES = 'kianda-pages-v1';
-const PRECACHE = ['/offline', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
+const OFFLINE = '/offline.html';
+const PRECACHE = [OFFLINE, '/fonts/schibsted-grotesk-latin-wght-normal.woff2', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
 const PAGE_PATHS = [/^\/$/, /^\/recibos(\/.*)?$/, /^\/ausencias$/, /^\/assiduidade$/, /^\/turnos$/, /^\/adiantamentos$/, /^\/documentos$/, /^\/portal\/.*$/];
 
 self.addEventListener('install', (event) => {
@@ -25,6 +28,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data === 'clear-pages') event.waitUntil(caches.delete(PAGES));
 });
+
+/** Uma ligação que cai uma vez (rede móvel, Wi-Fi a acordar) não deve mostrar logo o ecrã de falha. */
+function fetchWithRetry(req) {
+  return fetch(req).catch(() => new Promise((resolve) => setTimeout(resolve, 1500)).then(() => fetch(req)));
+}
 
 function withTimeout(promise, ms) {
   return new Promise((resolve, reject) => {
@@ -52,7 +60,7 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     const cacheable = PAGE_PATHS.some((r) => r.test(url.pathname));
-    const network = fetch(req).then(async (res) => {
+    const network = fetchWithRetry(req).then(async (res) => {
       // Só guarda páginas com sessão (sem redireccionamento para o login).
       if (cacheable && res.ok && !res.redirected) (await caches.open(PAGES)).put(url.pathname, res.clone());
       return res;
@@ -61,7 +69,7 @@ self.addEventListener('fetch', (event) => {
       withTimeout(network, 6000).catch(async () => {
         const cached = cacheable ? await (await caches.open(PAGES)).match(url.pathname) : undefined;
         if (cached) { network.catch(() => {}); return cached; }
-        try { return await network; } catch { return (await caches.match('/offline')) || Response.error(); }
+        try { return await network; } catch { return (await caches.match(OFFLINE)) || Response.error(); }
       }),
     );
   }

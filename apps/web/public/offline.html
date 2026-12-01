@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kianda — sem ligação ao servidor</title>
+<!--
+  Página de recurso do service worker. Autónoma de propósito: estilos e código aqui dentro, sem ficheiros
+  do Next, para funcionar mesmo quando o servidor não responde e nada mais está guardado no aparelho.
+  Distingue «o aparelho não tem rede» de «tem rede, mas o servidor do Kianda não responde» e volta a tentar sozinha.
+-->
+<style>
+  @font-face { font-family: 'Schibsted Grotesk'; src: url('/fonts/schibsted-grotesk-latin-wght-normal.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+  :root { --ink:#1c1f1b; --ink2:#4b4f48; --ink3:#6b6b68; --line:#e6e6e4; --brand:#0e4a3c; --amber:#94600f; --amber-soft:#f8ecd4; --ok:#16614f; --ok-soft:#e3ece6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #f4f1ea; color: var(--ink);
+    font: 14.5px/1.5 'Schibsted Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  .card { width: 100%; max-width: 440px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 28px 26px; text-align: center; }
+  h1 { font-size: 20px; font-weight: 800; letter-spacing: -.3px; margin: 14px 0 6px; }
+  p { margin: 0 0 10px; color: var(--ink2); }
+  .status { margin: 14px 0; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; background: var(--amber-soft); color: var(--amber); }
+  .status.ok { background: var(--ok-soft); color: var(--ok); }
+  .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  .btn { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 10px; border: 0; background: var(--brand); color: #fff;
+    font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+  .btn.ghost { background: #fff; color: var(--brand); border: 1px solid var(--line); }
+  ul { text-align: left; color: var(--ink2); padding-left: 20px; margin: 8px 0 0; }
+  details { margin-top: 16px; text-align: left; font-size: 12.5px; color: var(--ink3); border-top: 1px solid var(--line); padding-top: 10px; }
+  summary { cursor: pointer; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 0 0; }
+  dt { color: var(--ink3); } dd { margin: 0; color: var(--ink2); word-break: break-all; }
+</style>
+</head>
+<body>
+<main class="card">
+  <svg width="36" height="36" viewBox="0 0 36 36" aria-label="Kianda" role="img"><rect width="36" height="36" rx="10" fill="#0e4a3c"/><g fill="#f4f1ea"><circle cx="11" cy="11" r="1.8"/><circle cx="18" cy="11" r="1.8"/><circle cx="25" cy="11" r="1.8"/><circle cx="11" cy="18" r="1.8"/><circle cx="18" cy="18" r="1.8"/><circle cx="25" cy="18" r="1.8"/><circle cx="11" cy="25" r="1.8"/><circle cx="18" cy="25" r="1.8"/><circle cx="25" cy="25" r="1.8"/></g><path d="M7.5 14.5 L14.5 7.5 L21.5 14.5 L28.5 7.5 M7.5 21.5 L14.5 28.5 L21.5 21.5 L28.5 28.5 M14.5 14.5 L21.5 21.5 M21.5 14.5 L14.5 21.5" fill="none" stroke="#e9a27c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1 id="title">Não foi possível ligar ao Kianda</h1>
+  <p id="lead">O aparelho tem rede, mas o servidor do Kianda não respondeu. Normalmente é uma falha momentânea da ligação ou do fornecedor de internet.</p>
+  <div class="status" id="status" role="status" aria-live="polite">A verificar o servidor…</div>
+  <div id="tips" hidden>
+    <p style="margin:0">Enquanto isso:</p>
+    <ul>
+      <li>Experimente os dados móveis ou outra rede Wi-Fi.</li>
+      <li>As páginas que já abriu (início, recibos, férias, ponto) continuam disponíveis, e o ponto registado sem ligação é enviado quando ela voltar.</li>
+    </ul>
+  </div>
+  <div class="actions" style="margin-top:16px">
+    <button class="btn" id="retry" type="button">Tentar de novo</button>
+    <a class="btn ghost" href="/">Página inicial</a>
+  </div>
+  <details>
+    <summary>Detalhes para o suporte</summary>
+    <dl>
+      <dt>Hora</dt><dd id="d-time"></dd>
+      <dt>Página</dt><dd id="d-url"></dd>
+      <dt>Rede do aparelho</dt><dd id="d-net"></dd>
+      <dt>Servidor</dt><dd id="d-server">por verificar</dd>
+      <dt>Tentativas</dt><dd id="d-tries">0</dd>
+    </dl>
+  </details>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var tries = 0, timer = null, started = new Date(), lastWhy = null;
+  /* Registo da falha neste aparelho; a aplicação envia-o ao servidor quando a ligação voltar (sem dados pessoais). */
+  var KEY = 'kianda_connectivity', id = started.getTime().toString(36) + Math.random().toString(36).slice(2, 7);
+  function save(patch) {
+    try {
+      var list = JSON.parse(localStorage.getItem(KEY) || '[]').filter(function (r) { return r && r.id !== id; });
+      var mine = Object.assign({ id: id, startedAt: started.toISOString(), path: location.pathname }, patch);
+      list.push(mine);
+      localStorage.setItem(KEY, JSON.stringify(list.slice(-20)));
+    } catch (e) { /* sem armazenamento: só não fica registo */ }
+  }
+  var fmt = function (d) { return d.toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'medium' }); };
+  $('d-time').textContent = fmt(started);
+  $('d-url').textContent = location.pathname + location.search;
+
+  function offlineCopy() {
+    $('title').textContent = 'Sem rede';
+    $('lead').textContent = 'O aparelho não tem ligação à internet. As páginas que já abriu continuam disponíveis, e o ponto registado sem rede é enviado quando a ligação voltar.';
+  }
+  function serverCopy() {
+    $('title').textContent = 'Não foi possível ligar ao Kianda';
+    $('lead').textContent = 'O aparelho tem rede, mas o servidor do Kianda não respondeu. Normalmente é uma falha momentânea da ligação ou do fornecedor de internet.';
+  }
+  function setStatus(text, ok) { $('status').textContent = text; $('status').className = ok ? 'status ok' : 'status'; }
+
+  /** Pergunta directamente ao servidor (o service worker não intercepta /api). */
+  function check() {
+    clearTimeout(timer);
+    tries += 1;
+    $('d-tries').textContent = String(tries);
+    var online = navigator.onLine !== false;
+    $('d-net').textContent = online ? 'ligada' : 'desligada';
+    if (!online) {
+      offlineCopy(); setStatus('À espera de rede. A página volta a tentar quando a ligação voltar.'); $('tips').hidden = true;
+      save({ deviceOnline: false, serverStatus: 'aparelho sem rede', tries: tries });
+      return;
+    }
+    serverCopy();
+    setStatus('A verificar o servidor…');
+    var ctrl = 'AbortController' in window ? new AbortController() : null;
+    var cut = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
+    fetch('/api/health?t=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
+      .then(function (body) {
+        clearTimeout(cut);
+        if (!body || body.status !== 'ok') throw new Error('resposta inesperada');
+        $('d-server').textContent = 'a responder (' + fmt(new Date()) + ')';
+        setStatus('O Kianda já está a responder. A abrir a página…', true);
+        save({ deviceOnline: true, serverStatus: lastWhy, tries: tries, recoveredAt: new Date().toISOString() });
+        setTimeout(function () { location.reload(); }, 800);
+      })
+      .catch(function (e) {
+        clearTimeout(cut);
+        var why = e && e.name === 'AbortError' ? 'sem resposta em 8 s' : (e && e.message && /^HTTP/.test(e.message) ? e.message : 'sem ligação ao servidor');
+        $('d-server').textContent = why + ' (' + fmt(new Date()) + ')';
+        lastWhy = why;
+        save({ deviceOnline: true, serverStatus: why, tries: tries });
+        setStatus('O servidor continua sem responder a partir desta rede. Voltamos a tentar sozinhos a cada 15 segundos.');
+        $('tips').hidden = false;
+        timer = setTimeout(check, 15000);
+      });
+  }
+
+  $('retry').addEventListener('click', function () { location.reload(); });
+  window.addEventListener('online', check);
+  window.addEventListener('offline', check);
+  check();
+})();
+</script>
+</body>
+</html>

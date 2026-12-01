@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { flushConnectivityReports } from '@/lib/connectivity-report';
 import { reloadPrivatePageOnRestore } from '@/lib/session-client';
 export { clearOfflineData } from '@/lib/session-client';
 
@@ -24,6 +25,7 @@ export function PwaSetup({ invite = true }: { invite?: boolean }) {
     const stopRestoreGuard = reloadPrivatePageOnRestore(() => !!document.querySelector('.rh-app, .platform-app'));
     if ('serviceWorker' in navigator)
       navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {});
+    void flushConnectivityReports();
     const update = () => setOffline(!navigator.onLine);
     update();
     window.addEventListener('online', update);

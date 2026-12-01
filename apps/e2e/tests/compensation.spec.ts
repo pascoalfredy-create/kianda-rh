@@ -75,14 +75,22 @@ test('alteração futura informa o agendamento; efeito hoje actualiza o cartão 
   const current = page
     .locator('.card.section')
     .filter({ has: page.getByRole('heading', { name: 'Remuneração em vigor', exact: true }) });
+  // Data futura relativa a hoje (dia 1 do mês seguinte, em Luanda), para o teste não caducar.
+  const [y, m] = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Luanda' })
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  const next = m === 12 ? `${y! + 1}-01-01` : `${y}-${String(m! + 1).padStart(2, '0')}-01`;
   await page.getByRole('button', { name: 'Registar alteração salarial', exact: true }).click();
   let form = page.getByRole('form', { name: 'Alteração salarial', exact: true });
-  await form.getByLabel('Data de efeito', { exact: true }).fill('2026-12-01');
+  await form.getByLabel('Data de efeito', { exact: true }).fill(next);
   await form.getByLabel('Salário base (USD)', { exact: true }).fill('3300');
   await form.getByLabel('Motivo', { exact: true }).fill('Aumento acordado');
   await expect(form).toContainText(/\+10[,.]00\s*%/);
   await form.getByRole('button', { name: 'Registar', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Alteração agendada para 01/12/2026');
+  await expect(page.getByRole('status')).toContainText(
+    `Alteração agendada para ${next.split('-').reverse().join('/')}`,
+  );
   await expect(current).toContainText(usd('3.000'));
   await page.getByRole('button', { name: 'Registar alteração salarial', exact: true }).click();
   form = page.getByRole('form', { name: 'Alteração salarial', exact: true });
