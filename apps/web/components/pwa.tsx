@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { flushConnectivityReports } from '@/lib/connectivity-report';
+import { NO_COUNT } from './visit-beacon';
 import { reloadPrivatePageOnRestore } from '@/lib/session-client';
 export { clearOfflineData } from '@/lib/session-client';
 
@@ -22,6 +23,13 @@ export function PwaSetup({ invite = true }: { invite?: boolean }) {
 
   useEffect(() => {
     const platform = Boolean(document.querySelector('.platform-app'));
+    // Aparelho da administração: as visitas ao site público deixam de contar aqui (ver VisitBeacon).
+    if (platform)
+      try {
+        localStorage.setItem(NO_COUNT, '1');
+      } catch {
+        /* sem armazenamento: o servidor ainda ignora as visitas com sessão de administração */
+      }
     const stopRestoreGuard = reloadPrivatePageOnRestore(() => !!document.querySelector('.rh-app, .platform-app'));
     if ('serviceWorker' in navigator)
       navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {});

@@ -55,6 +55,32 @@ test('visitas ao site: a página inicial conta a visita e a consola mostra-a', a
   if (process.env.KIANDA_SHOT) await zone.screenshot({ path: process.env.KIANDA_SHOT });
 });
 
+test('as visitas da administração não contam, nem depois de terminar a sessão', async ({ page, context }) => {
+  const admin = await platformAccount();
+  const login = await apiAs<{ token: string }>('', 'POST', '/v1/auth/login', {
+    email: admin.email,
+    password: PASSWORD,
+    area: 'plataforma',
+  });
+  expect(login.status).toBe(200);
+  await signIn(context, login.body.token);
+  // Abrir a consola marca este aparelho como da administração (o servidor também ignora a sessão de administração).
+  const source = `adm${Date.now()}`;
+  await page.goto('/plataforma/visitas');
+  await expect(page.locator('#visitas')).toBeVisible();
+  // Sem sessão, no mesmo aparelho: a página já nem envia a visita.
+  await context.clearCookies();
+  let requests = 0;
+  page.on('request', r => {
+    if (r.url().endsWith('/api/v1/public/visit')) requests += 1;
+  });
+  await page.goto(`/?utm_source=${source}`);
+  await page.waitForTimeout(1500);
+  expect(requests).toBe(0);
+  const [row] = await sql<{ n: number }>('select count(*)::int as n from site_visits where source = $1', [source]);
+  expect(row!.n).toBe(0);
+});
+
 test('administração entra directamente na consola e mantém a conta de empresa separada', async ({ page, context }) => {
   const customer = await platformAccount();
   await page.goto('/plataforma');
