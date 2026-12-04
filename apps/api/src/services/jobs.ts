@@ -4,9 +4,12 @@ import {
   companies,
   companyModules,
   eq,
+  gte,
   inArray,
   isNull,
+  lt,
   ne,
+  outboundEmails,
   paymentRequests,
   PLATFORM_NIF,
   subscriptions,
@@ -16,6 +19,7 @@ import {
 import { appBaseUrl } from './integrations.js';
 import { platformSettingsGet } from './licence.js';
 import { sendMail } from './mail.js';
+import { issueEmailVerification } from './email-verification.js';
 
 const diff = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / 86_400_000);
 const pt = (d: string) => d.split('-').reverse().join('/');
@@ -180,4 +184,40 @@ export async function dailyReminders(db: Db, today: string) {
       );
   }
   return { checked: rows.length + grants.length, sent };
+}
+
+/**
+ * Lembrete automático da confirmação de email: uma vez, ao proprietário que se registou há 2 dias e ainda
+ * não confirmou (a tarefa diária corre às 08:00 em Luanda, por isso cada registo cai na janela uma só vez).
+ * Não repete se a administração já reenviou a ligação.
+ */
+export async function emailConfirmationReminders(db: Db, now = new Date()) {
+  const from = new Date(now.getTime() - 72 * 3_600_000),
+    to = new Date(now.getTime() - 48 * 3_600_000);
+  const owners = await db
+    .select({ id: users.id, companyId: users.companyId })
+    .from(users)
+    .innerJoin(companies, eq(companies.id, users.companyId))
+    .where(
+      and(
+        ne(companies.nif, PLATFORM_NIF),
+        eq(users.role, 'owner'),
+        eq(users.emailVerificationRequired, true),
+        isNull(users.emailVerifiedAt),
+        isNull(users.disabledAt),
+        gte(users.createdAt, from),
+        lt(users.createdAt, to),
+      ),
+    );
+  let sent = 0;
+  for (const o of owners) {
+    const [already] = await db
+      .select({ id: outboundEmails.id })
+      .from(outboundEmails)
+      .where(and(eq(outboundEmails.companyId, o.companyId), eq(outboundEmails.kind, 'lembrete_confirmacao')))
+      .limit(1);
+    if (already) continue;
+    if ((await issueEmailVerification(db, o.id, { reminder: true })).sent) sent++;
+  }
+  return { checked: owners.length, sent };
 }

@@ -8,7 +8,7 @@ import { getDb, lte, revokedSessions, withRequestDb } from '@kianda/db';
 import type { ExecutionContext } from 'hono';
 import { buildApp, type App } from './app.js';
 import { syncGatewayPayments } from './services/billing.js';
-import { dailyReminders } from './services/jobs.js';
+import { dailyReminders, emailConfirmationReminders } from './services/jobs.js';
 import { dispatchPush, setPushRunner } from './services/push.js';
 import { dispatchRecruitmentMail, setRecruitmentMailRunner } from './services/recruitment-mail.js';
 import { drainR2Deletions, r2Store, setObjectStore, type R2BucketLike } from './services/storage.js';
@@ -76,6 +76,7 @@ export default {
       if (event.cron === '0 7 * * *') {
         await db.delete(revokedSessions).where(lte(revokedSessions.expiresAt, new Date()));
         console.log('avisos', JSON.stringify(await dailyReminders(db, luandaDate(new Date()))));
+        console.log('lembrete_confirmacao', JSON.stringify(await emailConfirmationReminders(db)));
       } else console.log('multicaixa', JSON.stringify(await syncGatewayPayments(db)));
       // Reserva: notificações que não saíram logo depois do pedido.
       console.log('push', JSON.stringify(await dispatchPush(db)));

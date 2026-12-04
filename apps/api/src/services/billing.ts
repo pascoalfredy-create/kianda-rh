@@ -389,6 +389,7 @@ export async function afterPayment(db: Db, id: string) {
   for (const a of await db.select().from(platformAdmins)) {
     await sendMail(db, {
       to: a.email,
+      companyId: r.companyId,
       kind: 'plataforma_pagamento',
       dedupeKey: `paid-admin:${r.id}:${a.email}`,
       subject: `Pagamento recebido — ${co?.name ?? ''} — ${formatKz(r.amountMinor)}`,

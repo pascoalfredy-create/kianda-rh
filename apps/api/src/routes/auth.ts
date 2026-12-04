@@ -399,6 +399,8 @@ export function authRoutes() {
     for (const a of await db.select().from(platformAdmins)) {
       await sendMail(db, {
         to: a.email,
+        // Associado à empresa nova, para a consola o agrupar com os restantes emails dela.
+        companyId: result.company.id,
         kind: 'plataforma_registo',
         subject: `Nova empresa no Kianda — ${result.company.name}`,
         title: 'Nova empresa registada',
