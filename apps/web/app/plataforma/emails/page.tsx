@@ -2,6 +2,10 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { MAIL, requirePlatformAdmin, when } from '../data';
 import { ResendConfirmation } from '../forms';
+import { CollapseAll, MoreEmails } from './collapse';
+
+/** Emails visíveis por empresa antes de «Ver mais». */
+const VISIBLE = 5;
 
 export const dynamic = 'force-dynamic';
 
@@ -52,6 +56,41 @@ const LABEL: Record<string, string> = { sent: 'Enviado', skipped: 'Não enviado'
 function daysSince(iso: string) {
   const d = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
   return d <= 0 ? 'hoje' : d === 1 ? 'há 1 dia' : `há ${d} dias`;
+}
+
+function MailTable({ emails, categories }: { emails: EmailRow[]; categories: Record<string, string> }) {
+  return (
+    <table className="dense mail-table">
+      <colgroup>
+        <col style={{ width: 130 }} />
+        <col style={{ width: '30%' }} />
+        <col />
+        <col style={{ width: 190 }} />
+      </colgroup>
+      <tbody>
+        {emails.map(e => (
+          <tr key={e.id}>
+            <td className="muted">{when(e.createdAt)}</td>
+            <td>{e.toAddress}</td>
+            <td>
+              {e.subject}
+              <div className="muted" style={{ fontSize: 12 }}>
+                {categories[e.category]}
+              </div>
+            </td>
+            <td>
+              <span className={MAIL[e.status] ?? 'tag'}>{LABEL[e.status] ?? e.status}</span>
+              {e.error && e.status === 'failed' && (
+                <div className="muted" style={{ fontSize: 12 }}>
+                  {e.error}
+                </div>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 /** Emails enviados pelo Kianda, agrupados por empresa: falhados e emails por confirmar primeiro. */
@@ -132,6 +171,7 @@ export default async function Emails({
         <a className="btn sm" href={`/api/v1/platform/emails?${filters}&format=xlsx`} download>
           Exportar Excel
         </a>
+        <CollapseAll />
       </form>
       <div className="card section mail-groups">
         {data.groups.length ? (
@@ -177,36 +217,12 @@ export default async function Emails({
                     <ResendConfirmation companyId={g.companyId} />
                   </div>
                 )}
-                <table className="dense mail-table">
-                  <colgroup>
-                    <col style={{ width: 130 }} />
-                    <col style={{ width: '30%' }} />
-                    <col />
-                    <col style={{ width: 190 }} />
-                  </colgroup>
-                  <tbody>
-                    {g.emails.map(e => (
-                      <tr key={e.id}>
-                        <td className="muted">{when(e.createdAt)}</td>
-                        <td>{e.toAddress}</td>
-                        <td>
-                          {e.subject}
-                          <div className="muted" style={{ fontSize: 12 }}>
-                            {data.categories[e.category]}
-                          </div>
-                        </td>
-                        <td>
-                          <span className={MAIL[e.status] ?? 'tag'}>{LABEL[e.status] ?? e.status}</span>
-                          {e.error && e.status === 'failed' && (
-                            <div className="muted" style={{ fontSize: 12 }}>
-                              {e.error}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <MailTable emails={g.emails.slice(0, VISIBLE)} categories={data.categories} />
+                {g.emails.length > VISIBLE && (
+                  <MoreEmails count={g.emails.length - VISIBLE}>
+                    <MailTable emails={g.emails.slice(VISIBLE)} categories={data.categories} />
+                  </MoreEmails>
+                )}
               </div>
             </details>
           ))

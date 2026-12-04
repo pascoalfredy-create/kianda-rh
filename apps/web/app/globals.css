@@ -815,3 +815,6 @@ details.optional-changes[open]>summary{margin-bottom:10px}
   .mail-table tr { padding: 8px 0; border-top: 1px solid var(--line); }
   .mail-table td { padding: 2px 0; border: 0; }
 }
+.mail-toggle-all { display: inline-flex; gap: 6px; margin-left: auto; }
+.mail-more { display: block; margin: 8px 0 0; padding: 6px 0; border: 0; background: none; color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; }
+.mail-more:hover { text-decoration: underline; }

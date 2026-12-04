@@ -50,6 +50,25 @@ test('consola › emails agrupados por empresa, com filtros, Excel e reenvio da 
   await expect(group).toHaveAttribute('open', '');
   await expect(group).toContainText('Caixa de correio inexistente');
 
+  // Só os 5 mais recentes à vista; o resto com «Ver mais».
+  for (let i = 1; i <= 5; i++)
+    await sql(
+      `insert into outbound_emails (company_id, to_address, subject, kind, status, created_at)
+       values ($1, 'rh@e2e.kianda.test', $2, 'convite', 'sent', now() - ($3 || ' hours')::interval)`,
+      [owner.id, `Convite antigo ${i}`, String(i)],
+    );
+  await page.reload();
+  const opened = page.locator('.mail-groups details').first();
+  await expect(opened.locator('tbody tr')).toHaveCount(5);
+  await opened.getByRole('button', { name: /^Ver mais \d+ emails?$/ }).click();
+  await expect.poll(() => opened.locator('tbody tr').count()).toBeGreaterThanOrEqual(9);
+  await opened.getByRole('button', { name: 'Recolher', exact: true }).click();
+  await expect(opened.locator('tbody tr')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Recolher todos' }).click();
+  await expect(opened).not.toHaveAttribute('open', '');
+  await page.getByRole('button', { name: 'Ver todos' }).click();
+  await expect(opened).toHaveAttribute('open', '');
+
   // Filtro por estado.
   await page.getByLabel('Estado').selectOption('failed');
   await page.getByRole('button', { name: 'Filtrar' }).click();
