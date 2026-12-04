@@ -792,3 +792,29 @@ details.optional-changes[open]>summary{margin-bottom:10px}
 .reg-msg { margin: 4px 0 0; }
 .reg-act { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 @media (max-width: 560px) { .reg-head { flex-direction: column; } .reg-pills { justify-content: flex-start; } }
+
+/* Consola › Emails agrupados por empresa */
+.mail-groups details { border-top: 1px solid var(--line); }
+.mail-groups details:first-child { border-top: 0; }
+.mail-groups summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 16px; }
+.mail-groups summary::-webkit-details-marker { display: none; }
+.mail-groups summary:hover { background: var(--brand-soft); }
+.mail-co { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; min-width: 0; }
+.mail-meta { flex-basis: 100%; font-size: 12.5px; }
+.mail-count { display: flex; gap: 6px; }
+.mail-rows { padding: 0 16px 12px 28px; }
+.mail-action { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 8px; background: var(--amber-soft); border-radius: 10px; }
+.mail-resend { display: inline-flex; gap: 8px; align-items: center; }
+.mail-table { table-layout: fixed; width: 100%; }
+.mail-table td { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .mail-groups summary { grid-template-columns: 1fr; gap: 6px; }
+  .mail-rows { padding: 0 12px 10px; }
+  .mail-table colgroup { display: none; }
+  .mail-table, .mail-table tbody, .mail-table tr, .mail-table td { display: block; width: auto; }
+  .mail-table tr { padding: 8px 0; border-top: 1px solid var(--line); }
+  .mail-table td { padding: 2px 0; border: 0; }
+}
+.mail-toggle-all { display: inline-flex; gap: 6px; margin-left: auto; }
+.mail-more { display: block; margin: 8px 0 0; padding: 6px 0; border: 0; background: none; color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; }
+.mail-more:hover { text-decoration: underline; }

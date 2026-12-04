@@ -22,7 +22,8 @@ export const maskEmail = (email: string | null) => email?.replace(/^(.{1,2})[^@]
 export const emailDeliveryEnabled = () => Boolean(appBaseUrl() && mailConfig());
 
 /** A ligação nunca é devolvida ao navegador nem guardada em claro. */
-export async function issueEmailVerification(db: Db, userId: string) {
+/** reminder: lembrete (automático ou pedido pela administração), com assunto e texto próprios. */
+export async function issueEmailVerification(db: Db, userId: string, opts: { reminder?: boolean } = {}) {
   if (!emailDeliveryEnabled()) return { sent: false, unavailable: true, retryAfter: 0 };
   const token = randomToken(),
     now = new Date();
@@ -62,10 +63,15 @@ export async function issueEmailVerification(db: Db, userId: string) {
   const outcome = await sendMail(db, {
     to: target.user.email,
     companyId: target.user.companyId,
-    kind: 'confirmacao_email',
-    subject: 'Confirme o seu email — Kianda',
-    title: 'Confirme o seu email para começar',
+    kind: opts.reminder ? 'lembrete_confirmacao' : 'confirmacao_email',
+    subject: opts.reminder ? 'Lembrete: confirme o seu email — Kianda' : 'Confirme o seu email — Kianda',
+    title: opts.reminder ? 'Falta confirmar o seu email' : 'Confirme o seu email para começar',
     paragraphs: [
+      ...(opts.reminder
+        ? [
+            'A sua conta no Kianda está criada, mas o email ainda não foi confirmado. Sem confirmação, os módulos ficam fechados.',
+          ]
+        : []),
       `Recebemos o registo da sua conta no Kianda. Confirme este endereço para entrar nos módulos e começar os ${TRIAL_DAYS} dias de experiência gratuita, sem cartão nem cobrança automática.`,
       `A ligação é pessoal, só pode ser usada uma vez e expira em ${EMAIL_VERIFICATION_HOURS} horas. Se não criou esta conta, ignore esta mensagem.`,
     ],

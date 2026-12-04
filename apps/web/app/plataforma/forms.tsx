@@ -497,3 +497,27 @@ export function RegistrationReview({ companyId }: { companyId: string }) {
     </form>
   );
 }
+
+/** Reenvia a ligação de confirmação ao proprietário que ainda não confirmou o email. */
+export function ResendConfirmation({ companyId }: { companyId: string }) {
+  const { busy, error, run } = useMutation();
+  const [done, setDone] = useState('');
+  if (done) return <span className="st approved">{done}</span>;
+  return (
+    <span className="mail-resend">
+      <button
+        type="button"
+        className="btn sm"
+        disabled={busy}
+        onClick={() =>
+          void run<{ to: string }>(`/v1/platform/companies/${companyId}/resend-confirmation`, 'POST', {}, r =>
+            setDone(`Ligação reenviada para ${r?.to ?? 'o proprietário'}`),
+          )
+        }
+      >
+        Reenviar confirmação
+      </button>
+      {error && <span className="err">{error}</span>}
+    </span>
+  );
+}

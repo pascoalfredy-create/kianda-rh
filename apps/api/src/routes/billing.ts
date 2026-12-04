@@ -86,8 +86,10 @@ import { exportCompany, purgeCompany } from '../services/privacy.js';
 import { companyModulesOverview } from '../services/modules.js';
 import { visitsSummary } from '../services/site-visits.js';
 import { connectivitySummary } from '../services/connectivity.js';
-import { checklistFor, sendRegistrationApproved } from '../services/registration.js';
-import { maskEmail, pendingEmailChange } from '../services/email-verification.js';
+import { checklistFor, primaryOwner, sendRegistrationApproved } from '../services/registration.js';
+import { EMAIL_CATEGORIES, emailGroups, type EmailCategory } from '../services/platform-emails.js';
+import { xlsx, xlsxResponse } from '../lib/xlsx.js';
+import { issueEmailVerification, maskEmail, pendingEmailChange } from '../services/email-verification.js';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -804,6 +806,80 @@ export function platformRoutes() {
     const r = await issueInvoice(getDb(), c.req.param('id'), true);
     if (r.invoiceError && !r.invoiceRef) throw new DomainError('factura_falhou', r.invoiceError, 502);
     return c.json(r);
+  });
+
+  /** Emails enviados, agrupados por empresa, com filtros; format=xlsx exporta o que está filtrado. */
+  app.get('/v1/platform/emails', async c => {
+    const q = z
+      .object({
+        q: z.string().trim().max(120).optional(),
+        status: z.enum(['sent', 'failed', 'skipped']).optional(),
+        category: z.enum(Object.keys(EMAIL_CATEGORIES) as [EmailCategory, ...EmailCategory[]]).optional(),
+        days: z.coerce.number().int().min(0).max(3650).default(30),
+        page: z.coerce.number().int().min(1).max(1000).default(1),
+        format: z.enum(['json', 'xlsx']).default('json'),
+      })
+      .parse(Object.fromEntries(Object.entries(c.req.query()).filter(([, v]) => v !== '')));
+    const data = await emailGroups(getDb(), q);
+    if (q.format === 'xlsx') {
+      const rows = data.groups.flatMap(g =>
+        g.emails.map(e => [
+          new Date(e.createdAt).toLocaleString('pt-PT', { timeZone: 'Africa/Luanda' }),
+          g.companyId ? g.name : '',
+          g.nif ?? '',
+          e.toAddress,
+          e.subject,
+          EMAIL_CATEGORIES[e.category],
+          e.status === 'sent' ? 'Enviado' : e.status === 'failed' ? 'Falhou' : 'Não enviado',
+          e.error ?? '',
+        ]),
+      );
+      const stamp = new Date().toISOString().slice(0, 10);
+      return xlsxResponse(
+        xlsx([
+          {
+            name: 'Emails',
+            header: true,
+            widths: [18, 30, 14, 32, 48, 22, 12, 40],
+            rows: [['Data', 'Empresa', 'NIF', 'Destinatário', 'Assunto', 'Tipo', 'Estado', 'Erro'], ...rows],
+          },
+        ]),
+        `kianda-emails-${stamp}.xlsx`,
+      );
+    }
+    const per = 50,
+      pages = Math.max(1, Math.ceil(data.groups.length / per));
+    return c.json({
+      ...data,
+      groups: data.groups.slice((q.page - 1) * per, q.page * per),
+      page: Math.min(q.page, pages),
+      pages,
+      categories: EMAIL_CATEGORIES,
+    });
+  });
+
+  /** Volta a enviar a ligação de confirmação ao proprietário principal que ainda não confirmou o email. */
+  app.post('/v1/platform/companies/:id/resend-confirmation', async c => {
+    const db = getDb();
+    const owner = await primaryOwner(db, c.req.param('id'));
+    if (!owner) return c.json({ error: 'nao_encontrado', message: 'Empresa sem proprietário.' }, 404);
+    const r = await issueEmailVerification(db, owner.id, { reminder: true });
+    if (r.unavailable)
+      return c.json({ error: 'email_indisponivel', message: 'O envio de emails não está configurado.' }, 503);
+    if (!r.sent && r.retryAfter)
+      return c.json(
+        { error: 'aguarde', message: `Já foi enviada uma ligação há pouco. Tente daqui a ${r.retryAfter} s.` },
+        429,
+      );
+    if (!r.sent) return c.json({ error: 'confirmado', message: 'O proprietário já confirmou o email.' }, 409);
+    await db.insert(auditLogs).values({
+      companyId: c.req.param('id'),
+      actorId: c.get('actor').actorId,
+      action: 'resend_email_confirmation',
+      entity: 'user',
+      entityId: owner.id,
+    });
+    return c.json({ ok: true, to: maskEmail(owner.email) });
   });
 
   /** Integrações: estado (sem segredos), parâmetros de facturação, eventos do gateway e emails recentes. */
