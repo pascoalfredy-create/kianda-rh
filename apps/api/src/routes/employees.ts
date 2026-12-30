@@ -72,6 +72,7 @@ const patchBody = z
   .object({
     ...personal,
     status: z.enum(['active', 'suspended']),
+    incomeTaxExempt: z.enum(['yes', 'no']).transform(v => v === 'yes'),
     vacationCarryOver: z.coerce
       .number()
       .int()

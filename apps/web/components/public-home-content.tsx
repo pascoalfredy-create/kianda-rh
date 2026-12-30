@@ -29,7 +29,7 @@ const moduleContent = {
       ['Tempo e remunerações', 'Assiduidade, férias, salários, recibos e custos com pessoal.'],
       ['Indicadores para gerir', 'Relatórios e BI para acompanhar a equipa por departamento e local.'],
     ],
-    maps: ['Colaboradores e contratos', 'Assiduidade e férias', 'Processamento salarial', 'Mapas de IRT e INSS'],
+    maps: ['Colaboradores e contratos', 'Assiduidade e férias', 'Processamento salarial', 'Mapas de IRT/IRPS e INSS'],
     label: 'Gestão de pessoas',
     count: 'Uma faixa fixa por dimensão da equipa',
   },

@@ -1,3 +1,4 @@
+import { incomeTaxName } from '@kianda/core';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { api, currentUser } from '@/lib/api';
@@ -93,8 +94,8 @@ export default async function Sector() {
         </div>
         {canEdit && <ApplyPreset schedules={s.profile.schedules} allowances={s.profile.allowances} />}
         <p className="muted" style={{ padding: '0 16px 14px', fontSize: 12.5 }}>
-          Valores indicativos: ajuste à política da empresa e ao contrato colectivo. A incidência de INSS/IRT segue a
-          regra geral até confirmação pelo contabilista.
+          Valores indicativos: ajuste à política da empresa e ao contrato colectivo. A incidência de INSS/
+          {incomeTaxName(new Date().getFullYear())} segue a regra geral até confirmação pelo contabilista.
         </p>
       </div>
 

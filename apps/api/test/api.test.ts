@@ -34,7 +34,7 @@ const cookieOf = (r: InjectResponse) => {
 describe('rotas públicas', () => {
   it('saúde e pacotes publicados', async () => {
     const r = await app.inject({ method: 'GET', url: '/health' });
-    expect(r.json()).toMatchObject({ status: 'ok', packs: ['AO-2026'] });
+    expect(r.json()).toMatchObject({ status: 'ok', packs: ['AO-2026', 'AO-2027'] });
   });
   it('simulador salarial: 420 000 Kz → 392 744 Kz líquidos', async () => {
     const r = await app.inject({

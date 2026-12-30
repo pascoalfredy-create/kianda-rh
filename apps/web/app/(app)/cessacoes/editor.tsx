@@ -8,6 +8,7 @@ import {
   type TerminationReason,
   formatAmount,
   parseAmount,
+  incomeTaxName,
 } from '@kianda/core';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -262,7 +263,7 @@ export function TerminationEditor({
               <tr>
                 <th>Rubrica</th>
                 <th>INSS</th>
-                <th>IRT</th>
+                <th>{incomeTaxName(new Date().getFullYear())}</th>
                 <th className="num">Abono</th>
                 <th className="num">Desconto</th>
                 <th />

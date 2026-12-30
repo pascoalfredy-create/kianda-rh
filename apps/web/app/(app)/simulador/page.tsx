@@ -3,6 +3,8 @@
 import {
   baseForNet,
   calculatePayroll,
+  getPack,
+  incomeTaxName,
   convertUsdMinor,
   formatFxRate,
   indexedBaseLabel,
@@ -108,9 +110,17 @@ export default function Simulador() {
     : 0;
   const other$ = r
     ? r.lines
-        .filter(l => l.kind === 'deduction' && l.code !== 'INSS' && l.code !== 'IRT')
+        .filter(l => l.kind === 'deduction' && l.code !== 'INSS' && l.code !== 'IRT' && l.code !== 'IRT_SUB')
         .reduce((s, l) => s + l.amountMinor, 0)
     : 0;
+  const year = /^\d{4}-/.test(period) ? Number(period.slice(0, 4)) : new Date().getFullYear();
+  const tax = incomeTaxName(year);
+  let exemptionKz = '43 000';
+  try {
+    exemptionKz = formatKz(getPack('AO', year).irt.allowanceExemptionMinor).replace(/,00 Kz$/, '').replace(' Kz', '');
+  } catch {
+    /* ano sem regras: mantém o valor indicativo */
+  }
   const usdOfBase = fx && out.baseMinor ? Math.round(out.baseMinor / fx) : null;
   const field = (label: string, value: string, set: (v: string) => void, extra?: React.ReactNode) => (
     <label>
@@ -169,7 +179,7 @@ export default function Simulador() {
           {field('Subsídio de alimentação (Kz)', meal, setMeal)}
           {field('Subsídio de transporte (Kz)', transport, setTransport)}
           {field('Outros abonos (Kz)', other, setOther)}
-          {field('Outros descontos após IRT (Kz)', deductions, setDeductions)}
+          {field(`Outros descontos após ${tax} (Kz)`, deductions, setDeductions)}
           {mode === 'gross' && field('Horas extra', overtime, setOvertime)}
           <h3>Salário indexado ao dólar</h3>
           {check('Contrato em USD, pago em Kz ao câmbio do dia', usd, setUsd)}
@@ -177,10 +187,11 @@ export default function Simulador() {
           <h3>Incidências</h3>
           {check('Alimentação e transporte incidem INSS', allowancesInInss, setAllowancesInInss)}
           {check('Outros abonos incidem INSS', otherInInss, setOtherInInss)}
-          {check('Outros abonos incidem IRT', otherInIrt, setOtherInIrt)}
+          {check(`Outros abonos incidem ${tax}`, otherInIrt, setOtherInIrt)}
           <p className="muted wide">
-            IRT Grupo A, mês normal. Alimentação e transporte isentos de IRT até 30 000 Kz cada; no processamento ficam
-            fora do INSS. Confirme as incidências do contrato antes da folha.
+            {tax === 'IRPS' ? 'IRPS Categoria A' : 'IRT Grupo A'}, mês normal. Alimentação e transporte isentos de {tax}{' '}
+            até {exemptionKz} Kz cada; no processamento ficam fora do INSS. Confirme as incidências do contrato antes da
+            folha.
           </p>
         </div>
       </div>
@@ -210,7 +221,9 @@ export default function Simulador() {
               </div>
             </div>
             <div className="card kpi">
-              <div className="l">IRT (escalão {r.irtBracket})</div>
+              <div className="l">
+                {tax} (escalão {r.irtBracket})
+              </div>
               <div className="v">{formatKz(r.irtMinor)}</div>
             </div>
             <div className="card kpi">
@@ -248,11 +261,13 @@ export default function Simulador() {
                     <td className="num">−{formatKz(r.inssEmployeeMinor)}</td>
                   </tr>
                   <tr>
-                    <td>Base tributável de IRT</td>
+                    <td>Base tributável de {tax}</td>
                     <td className="num">{formatKz(r.irtTaxableMinor)}</td>
                   </tr>
                   <tr>
-                    <td>IRT (escalão {r.irtBracket})</td>
+                    <td>
+                      {tax} (escalão {r.irtBracket})
+                    </td>
                     <td className="num">−{formatKz(r.irtMinor)}</td>
                   </tr>
                   <tr>

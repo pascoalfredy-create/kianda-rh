@@ -143,7 +143,7 @@ export function agtMunicipality(provinceCode: string, name: string | null | unde
   return AGT_MUNICIPALITIES[provinceCode]?.find(m => norm(m) === n) ?? null;
 }
 
-type BreakdownLine = { code: string; kind: string; amountMinor: number };
+type BreakdownLine = { code: string; kind: string; amountMinor: number; name?: string };
 
 export interface AgtMapInput {
   nif: string;
@@ -202,7 +202,13 @@ export function agtMapRow(i: AgtMapInput): (string | number)[] {
   // Abonos fora do IRT que não são alimentação/transporte (variáveis ou subsídios marcados sem IRT) → "Outros" (Art. 2.º).
   const ex = i.allowanceExemptionMinor;
   const exemptAllowances = Math.min(col['Subsídio Alimentação'], ex) + Math.min(col['Subsídio Transporte'], ex);
-  const otherNonSubject = Math.max(0, i.grossMinor - irtBeforeInss - exemptAllowances);
+  // IRPS: férias e Natal tributados à taxa autónoma estão fora da matéria colectável mensal, mas não são isentos.
+  const flatTaxed = i.breakdown.some(l => l.code === 'IRT_SUB')
+    ? i.breakdown
+        .filter(l => l.kind === 'earning' && (l.code === 'SUBFER' || l.code === 'SUBFERPROP' || l.code === 'SUBNAT'))
+        .reduce((s, l) => s + Math.max(0, l.amountMinor), 0)
+    : 0;
+  const otherNonSubject = Math.max(0, i.grossMinor - irtBeforeInss - exemptAllowances - flatTaxed);
   const moved = Math.min(otherNonSubject, col['Outros Subsídios Sujeitos']);
   col['Outros Subsídios Sujeitos'] -= moved;
   col.Outros += moved;
@@ -235,7 +241,8 @@ export function agtMapRow(i: AgtMapInput): (string | number)[] {
       case 'Base Tributável IRT':
         return irtBase;
       case 'Isento IRT?':
-        return 'N';
+        // Trabalhador isento marcado na ficha (IRPS): a linha do imposto do recibo diz «(isento)».
+        return i.breakdown.some(l => l.code === 'IRT' && l.name?.endsWith('(isento)')) ? 'S' : 'N';
       case 'IRT Apurado':
         return i.irtMinor;
       default:

@@ -399,6 +399,8 @@ export const employees = pgTable(
     managerId: text('manager_id'),
     status: employeeStatusEnum('status').notNull().default('active'),
     vacationCarryOver: integer('vacation_carry_over').notNull().default(0),
+    /** Isento do imposto sobre o rendimento do trabalho (IRPS, a partir de 2027), com comprovativo na empresa. */
+    incomeTaxExempt: boolean('income_tax_exempt').notNull().default(false),
     /** Regime de horário (vazio = horário normal da empresa, segunda a sexta) e início do ciclo próprio (turnos/rotação por equipa). */
     scheduleId: text('schedule_id'),
     scheduleAnchor: date('schedule_anchor'),
@@ -960,10 +962,12 @@ export const payrollRuns = pgTable(
     packVersion: text('pack_version').notNull(),
     /** Metadados do cálculo aplicado, sem efeito na selecção da regra. */
     withholdingRule: jsonb('withholding_rule').$type<{
-      tax: 'IRT';
+      tax: 'IRT' | 'IRPS';
       group: 'A';
       packVersion: string;
       allowanceExemptionMinor: number;
+      /** IRPS: férias e Natal à taxa autónoma (bps) até à percentagem do salário base indicada. */
+      subsidyFlatRate?: { bps: number; maxBaseShareBps: number };
       brackets: [upper: number | null, fixed: number, rateBps: number, excessFrom: number][];
     }>(),
     preparedBy: text('prepared_by'),

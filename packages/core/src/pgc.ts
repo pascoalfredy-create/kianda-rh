@@ -1,5 +1,6 @@
 import { lastDayOfMonth } from './calendar.js';
 import { sum, type Minor } from './money.js';
+import { incomeTaxName } from './packs/index.js';
 
 /**
  * Lançamentos do processamento salarial segundo o PGC Angola (Decreto n.º 82/2001).
@@ -118,7 +119,7 @@ export function payrollJournal(
     dr(accounts.employerSocialSecurity, `INSS entidade ${period}`, c.employerInssMinor, c.costCenter);
     dr(accounts.terminationCompensation, `Compensações por cessação ${period}`, c.terminationMinor ?? 0, c.costCenter);
   }
-  cr(accounts.irtPayable, `IRT retido ${period}`, t.irtMinor);
+  cr(accounts.irtPayable, `${incomeTaxName(Number(period.slice(0, 4)))} retido ${period}`, t.irtMinor);
   cr(accounts.socialSecurityPayable, `INSS ${period}`, t.inssEmployeeMinor + t.inssEmployerMinor);
   cr(accounts.advances, `Regularização de adiantamentos ${period}`, t.advancesMinor);
   cr(accounts.otherDeductions, `Outros descontos retidos ${period}`, t.otherDeductionsMinor ?? 0);

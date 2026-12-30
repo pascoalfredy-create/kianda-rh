@@ -1,10 +1,11 @@
 import { AO_2026 } from './ao-2026.js';
-export { AO_2026 };
+import { AO_2027 } from './ao-2027.js';
+export { AO_2026, AO_2027 };
 import { angolaHolidays } from '../holidays.js';
 import type { CountryPack } from './types.js';
 export type { CountryPack, IrtBracket, Holiday } from './types.js';
 
-const PACKS: Record<string, CountryPack> = { 'AO-2026': AO_2026 };
+const PACKS: Record<string, CountryPack> = { 'AO-2026': AO_2026, 'AO-2027': AO_2027 };
 
 export class PackNotFoundError extends Error {
   constructor(
@@ -80,4 +81,18 @@ export function registerPack(pack: CountryPack): void {
 
 export function listPacks(): string[] {
   return Object.keys(PACKS).sort();
+}
+
+/** Nome do imposto retido nos salários no ano (IRT até 2026, IRPS a partir de 2027). */
+export function incomeTaxName(year: number): 'IRT' | 'IRPS' {
+  try {
+    return labourRules('AO', year).irt.tax ?? 'IRT';
+  } catch {
+    return 'IRT';
+  }
+}
+
+/** Designação da retenção nos recibos e mapas: «IRT Grupo A» ou «IRPS Categoria A». */
+export function incomeTaxLabel(year: number): string {
+  return incomeTaxName(year) === 'IRPS' ? 'IRPS Categoria A' : 'IRT Grupo A';
 }

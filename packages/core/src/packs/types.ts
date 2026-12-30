@@ -17,7 +17,18 @@ export interface CountryPack {
   year: number;
   version: string;
   currency: 'AOA';
-  irt: { brackets: readonly IrtBracket[]; allowanceExemptionMinor: Minor };
+  irt: {
+    brackets: readonly IrtBracket[];
+    allowanceExemptionMinor: Minor;
+    /** Nome do imposto retido nos salários: IRT até 2026, IRPS (Categoria A) a partir de 2027. Sem valor: IRT. */
+    tax?: 'IRT' | 'IRPS';
+    /**
+     * Subsídios de férias e de Natal com taxa autónoma (IRPS): fora da tabela mensal, à taxa indicada, sobre a parte que não
+     * excede maxBaseShareBps do salário base (o excesso vai à tabela). Isentos quando o rendimento mensal do trabalhador
+     * está no escalão isento. Sem valor: os subsídios somam-se ao mês e seguem a tabela (IRT).
+     */
+    subsidyFlatRate?: { bps: number; maxBaseShareBps: number };
+  };
   inss: { employeeBps: number; employerBps: number; holidaySubsidyInBase: boolean; christmasSubsidyInBase: boolean };
   minimumWage: { generalMinor: Minor; microStartupMinor: Minor };
   labour: {
@@ -103,7 +114,12 @@ export interface CountryPack {
     /** Prazo para pagar salário, indemnização e créditos após a cessação (art. 245.º, n.º 4). */
     settlementPaymentDays: number;
   };
-  deadlines: { inssDayOfNextMonth: number; irtEndOfNextMonth: boolean };
+  deadlines: {
+    inssDayOfNextMonth: number;
+    irtEndOfNextMonth: boolean;
+    /** Imposto retido entregue até ao último dia útil do mês seguinte (IRPS), em vez do último dia do mês. */
+    irtLastWorkingDay?: boolean;
+  };
   holidays: readonly Holiday[];
   sources: readonly { title: string; url?: string }[];
   /** Pontos assinalados para validação jurídica antes de uso em produção. */

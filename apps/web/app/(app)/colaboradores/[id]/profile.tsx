@@ -210,6 +210,7 @@ async function DataTab({ p, canEdit }: { p: Profile; canEdit: boolean }) {
     ['BI', val(p.biNumber)],
     ['NIF', val(p.nif)],
     ['INSS', val(p.inssNumber)],
+    ...(p.incomeTaxExempt ? ([['IRPS', 'Isento (com comprovativo)']] as [string, string][]) : []),
     ['Banco', val(p.bank)],
     ['IBAN', val(p.iban)],
     ['Email', val(p.email)],

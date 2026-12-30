@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useClearWorkspace, useWorkspaceState } from '@/components/workspace-state';
-import { formatKz, parseAmount } from '@kianda/core';
+import { formatKz, incomeTaxName, parseAmount } from '@kianda/core';
 import { useMutation } from '@/lib/client';
 import { monthLabel } from '@/lib/format';
 
@@ -117,7 +117,9 @@ export function BatchVariables({
             <option value="other_earning">Outro abono</option>
             <option value="advance">Adiantamento (desconto)</option>
             <option value="other_deduction">Outro desconto</option>
-            <option value="salary_cut">Desconto na remuneração (reduz INSS/IRT — cálculo manual)</option>
+            <option value="salary_cut">
+              Desconto na remuneração (reduz INSS/{incomeTaxName(new Date().getFullYear())} — cálculo manual)
+            </option>
           </select>
         </label>
         <label className="span2">

@@ -117,7 +117,8 @@ describe.skipIf(!process.env.DATABASE_URL)('mapas do protótipo com dados, isola
     expect(r.json().months[0]).toMatchObject({ period: '2026-10', salariesMinor: 39274400, inssMinor: 0, irtMinor: 0 });
     expect(r.json().months[1].inssMinor).toBeGreaterThan(0);
     expect(r.json().months[1].irtMinor).toBeGreaterThan(0);
-    expect(r.json().warnings.join(' ')).toContain('2027');
+    // 2027 tem regras próprias (IRPS): a projecção já não avisa que usa as de 2026.
+    expect(r.json().warnings.join(' ')).not.toContain('2027');
     expect(
       Number(
         (await getDb().execute(sql`select count(*) as n from payroll_runs where company_id = ${companyId}`)).rows[0]!.n,

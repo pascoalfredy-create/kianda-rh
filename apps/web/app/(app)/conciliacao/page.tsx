@@ -1,4 +1,4 @@
-import { formatKz } from '@kianda/core';
+import { formatKz, incomeTaxName } from '@kianda/core';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { api, currentUser } from '@/lib/api';
@@ -124,8 +124,8 @@ export default async function Conciliacao({ searchParams }: { searchParams: Prom
         <div>
           <h1>Conciliação bancária</h1>
           <p className="sub">
-            Compara o extracto do banco com os salários, o INSS e o IRT pagos, e mostra o que ainda não tem
-            comprovativo.
+            Compara o extracto do banco com os salários, o INSS e o {incomeTaxName(new Date().getFullYear())} pagos, e
+            mostra o que ainda não tem comprovativo.
           </p>
         </div>
         {canEdit && <NewAccount first={false} />}

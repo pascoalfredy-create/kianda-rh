@@ -88,6 +88,7 @@ export interface Profile {
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
   vacationCarryOver: number;
+  incomeTaxExempt?: boolean;
   departmentId: string | null;
   managerId: string | null;
   department: Department | null;

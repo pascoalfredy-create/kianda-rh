@@ -151,7 +151,7 @@ e. inscrever o TRABALHADOR na Segurança Social e efectuar as retenções e entr
 
 4.2. A remuneração é paga até ao último dia do mês a que respeita, por transferência para a conta bancária do TRABALHADOR.
 
-4.3. À remuneração são deduzidos os descontos legais (IRT e Segurança Social) e, nos termos da lei:
+4.3. À remuneração são deduzidos os descontos legais (imposto sobre o rendimento e Segurança Social) e, nos termos da lei:
 
 a. as faltas injustificadas;
 
@@ -267,7 +267,7 @@ e. inscrever o TRABALHADOR na Segurança Social e efectuar as retenções e entr
 
 4.2. A remuneração é paga até ao último dia do mês a que respeita, por transferência para a conta bancária do TRABALHADOR.
 
-4.3. À remuneração são deduzidos os descontos legais (IRT e Segurança Social) e, nos termos da lei:
+4.3. À remuneração são deduzidos os descontos legais (imposto sobre o rendimento e Segurança Social) e, nos termos da lei:
 
 a. as faltas injustificadas;
 

@@ -1,4 +1,5 @@
 import type { CountryPack } from './packs/index.js';
+import { angolaHolidays } from './holidays.js';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -54,7 +55,12 @@ export function lastDayOfMonth(period: string): string {
 export function payrollDeadlines(period: string, pack: CountryPack): { inss: string; irt: string } {
   const [y, m] = period.split('-').map(Number) as [number, number];
   const inss = iso(new Date(Date.UTC(y, m, pack.deadlines.inssDayOfNextMonth)));
-  const irt = iso(new Date(Date.UTC(y, m + 1, 0)));
+  let irt = iso(new Date(Date.UTC(y, m + 1, 0)));
+  if (pack.deadlines.irtLastWorkingDay) {
+    const dueYear = Number(irt.slice(0, 4));
+    const holidays = dueYear === pack.year ? [pack] : [{ ...pack, holidays: angolaHolidays(dueYear) }];
+    while (isWeekend(irt) || holidayName(irt, holidays)) irt = addDays(irt, -1);
+  }
   return { inss, irt };
 }
 

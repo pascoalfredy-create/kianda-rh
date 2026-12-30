@@ -5,7 +5,7 @@ import { ContextLink as Link } from '@/components/context-link';
 import { useClearWorkspace, useWorkspaceState } from '@/components/workspace-state';
 import { formObject, useMutation } from '@/lib/client';
 import { monthLabel } from '@/lib/format';
-import { formatKz } from '@kianda/core';
+import { formatKz, incomeTaxName } from '@kianda/core';
 import { BatchVariables, type BatchResult } from './batch-variables';
 import { PayrollSelection } from './payroll-selection';
 import type { PayrollBatchPerson } from '@/lib/types';
@@ -538,7 +538,9 @@ export function AddVariable({
           <option value="other_earning">Outro abono</option>
           <option value="advance">Adiantamento (desconto)</option>
           <option value="other_deduction">Outro desconto</option>
-          <option value="salary_cut">Desconto na remuneração (reduz INSS/IRT — cálculo manual)</option>
+          <option value="salary_cut">
+            Desconto na remuneração (reduz INSS/{incomeTaxName(new Date().getFullYear())} — cálculo manual)
+          </option>
         </select>
       </label>
       <label>

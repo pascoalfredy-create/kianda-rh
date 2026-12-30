@@ -201,6 +201,13 @@ export function PersonalForm({
         <input name="inssNumber" defaultValue={v(p.inssNumber)} />
       </label>
       <label>
+        Isento de IRPS
+        <select name="incomeTaxExempt" defaultValue={p.incomeTaxExempt ? 'yes' : 'no'}>
+          <option value="no">Não</option>
+          <option value="yes">Sim, com comprovativo</option>
+        </select>
+      </label>
+      <label>
         Banco
         <input name="bank" defaultValue={v(p.bank)} />
       </label>

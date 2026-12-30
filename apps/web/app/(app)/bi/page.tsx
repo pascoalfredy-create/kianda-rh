@@ -1,4 +1,4 @@
-import { formatKz } from '@kianda/core';
+import { formatKz, incomeTaxName } from '@kianda/core';
 import { redirect } from 'next/navigation';
 import { api, currentUser } from '@/lib/api';
 import type { PersonnelOverview } from '@/lib/personnel';
@@ -51,7 +51,9 @@ export default async function Bi() {
           <div className="l">Retenções do mês</div>
           <div className="v">{f ? formatKz(f.irtMinor + f.inssMinor) : '—'}</div>
           <div className="d">
-            {f ? `IRT ${formatKz(f.irtMinor)} · INSS ${formatKz(f.inssMinor)}` : 'Sem dados disponíveis'}
+            {f
+              ? `${incomeTaxName(new Date().getFullYear())} ${formatKz(f.irtMinor)} · INSS ${formatKz(f.inssMinor)}`
+              : 'Sem dados disponíveis'}
           </div>
         </div>
       </div>
