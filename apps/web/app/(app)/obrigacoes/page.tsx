@@ -55,7 +55,10 @@ export default async function Obrigacoes() {
   const open = all.filter(o => o.status !== 'paid');
 
   // O imposto do mês fechado mais recente (IRT até Dezembro de 2026, IRPS a partir de Janeiro de 2027).
-  const latest = rows.map(r => r.period).sort().at(-1);
+  const latest = rows
+    .map(r => r.period)
+    .sort()
+    .at(-1);
   const tax = incomeTaxName(latest ? Number(latest.slice(0, 4)) : new Date().getFullYear());
   return (
     <>

@@ -117,7 +117,9 @@ export default function Simulador() {
   const tax = incomeTaxName(year);
   let exemptionKz = '43 000';
   try {
-    exemptionKz = formatKz(getPack('AO', year).irt.allowanceExemptionMinor).replace(/,00 Kz$/, '').replace(' Kz', '');
+    exemptionKz = formatKz(getPack('AO', year).irt.allowanceExemptionMinor)
+      .replace(/,00 Kz$/, '')
+      .replace(' Kz', '');
   } catch {
     /* ano sem regras: mantém o valor indicativo */
   }
