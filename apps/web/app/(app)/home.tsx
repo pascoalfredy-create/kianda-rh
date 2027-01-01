@@ -6,6 +6,7 @@ import {
   getPack,
   payrollDeadlines,
   type AbsenceType,
+  incomeTaxName,
 } from '@kianda/core';
 import Link from 'next/link';
 import { AbsenceActions, NewAbsenceForm } from './ausencias/actions';
@@ -304,7 +305,8 @@ export default async function Home() {
                 <span>A entregar ao Estado</span>
                 <b>{formatKz(financial.irtMinor + financial.inssMinor)}</b>
                 <small>
-                  {formatKz(financial.irtMinor)} de IRT e {formatKz(financial.inssMinor)} de INSS
+                  {formatKz(financial.irtMinor)} de {incomeTaxName(Number(now.date.slice(0, 4)))} e{' '}
+                  {formatKz(financial.inssMinor)} de INSS
                 </small>
               </div>
             </>
@@ -336,14 +338,14 @@ export default async function Home() {
           <div className="rh-card-head">
             <h2>Prazos</h2>
             <Link className="muted" href="/obrigacoes">
-              IRT e INSS
+              {incomeTaxName(Number(now.date.slice(0, 4)))} e INSS
             </Link>
           </div>
           {deadlines ? (
             (
               [
                 ['INSS', deadlines.inss, 'Pagar'],
-                ['IRT', deadlines.irt, 'Entregar'],
+                [incomeTaxName(Number(now.date.slice(0, 4))), deadlines.irt, 'Entregar'],
               ] as const
             ).map(([label, date, verb]) => {
               const n = daysBetween(now.date, date);

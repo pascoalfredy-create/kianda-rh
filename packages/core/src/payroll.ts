@@ -63,6 +63,8 @@ export interface PayrollInput {
   allowancesInInss?: boolean;
   /** Descrição da linha do vencimento base (ex.: salário indexado ao USD com o câmbio aplicado). */
   baseLabel?: string;
+  /** Trabalhador isento do imposto sobre o rendimento (IRPS: deficiência igual ou superior a 50%, comprovada). */
+  incomeTaxExempt?: boolean;
 }
 
 export interface PayrollLine {
@@ -81,11 +83,16 @@ export interface PayrollResult {
   irtTaxableMinor: Minor;
   irtBracket: number;
   inssEmployeeMinor: Minor;
+  /** Imposto total retido (tabela mensal + taxa autónoma dos subsídios). */
   irtMinor: Minor;
+  /** Parte do imposto retido à taxa autónoma dos subsídios de férias e de Natal (IRPS); 0 no IRT. */
+  irtSubsidyMinor: Minor;
   netMinor: Minor;
   inssEmployerMinor: Minor;
   totalCostMinor: Minor;
 }
+
+const SUBSIDY_CODES = new Set(['SUBFER', 'SUBFERPROP', 'SUBNAT']);
 
 /** IRT Grupo A: parcela fixa + (matéria colectável − limite inferior) × taxa marginal. */
 export function irtGroupA(taxableMinor: Minor, pack: CountryPack): { amountMinor: Minor; bracket: number } {
@@ -207,8 +214,14 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
     irtBase += Math.max(0, transport - ex);
     if (input.allowancesInInss) inssBase += transport;
   }
-  for (const o of input.otherEarnings ?? [])
-    earn(o.code, o.name, assertMinor(o.amountMinor, o.name), o.inInss ?? true, o.inIrt ?? true);
+  const deferredSubsidies: { code: string; name: string; amount: Minor; inInss: boolean }[] = [];
+  for (const o of input.otherEarnings ?? []) {
+    const amount = assertMinor(o.amountMinor, o.name);
+    // Subsídios de férias e de Natal vindos de fora (fecho de contas): mesma regra dos do mês.
+    if (SUBSIDY_CODES.has(o.code) && (o.inIrt ?? true) && amount > 0)
+      deferredSubsidies.push({ code: o.code, name: o.name, amount, inInss: o.inInss ?? true });
+    else earn(o.code, o.name, amount, o.inInss ?? true, o.inIrt ?? true);
+  }
   if (input.overtimeHours)
     earn(
       'HE',
@@ -242,10 +255,21 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
     return { f, amount: f ? Math.round(applyBps(fullBase, bps) * f) : 0 };
   };
   const pct = (f: number) => (f < 1 ? ` (proporcional ${String(Math.round(f * 1000) / 10).replace('.', ',')}%)` : '');
+  // IRPS: férias e Natal fora da tabela mensal, à taxa autónoma, até ao limite do salário base; o excesso segue a tabela.
+  const flat = pack.irt.subsidyFlatRate;
+  const flatParts: { name: string; amount: Minor; inInss: boolean }[] = [];
+  const subsidyEarning = (code: string, name: string, amount: Minor, inInss: boolean) => {
+    if (!flat) return earn(code, name, amount, inInss, true);
+    const part = Math.min(amount, applyBps(fullBase, flat.maxBaseShareBps));
+    earn(code, name, amount, inInss, false);
+    irtBase += amount - part;
+    if (part > 0) flatParts.push({ name, amount: part, inInss });
+  };
   const sf = subsidy(input.holidaySubsidy, pack.labour.holidaySubsidyBps);
-  if (sf.amount) earn('SUBFER', `Subsídio de férias${pct(sf.f)}`, sf.amount, pack.inss.holidaySubsidyInBase, true);
+  if (sf.amount) subsidyEarning('SUBFER', `Subsídio de férias${pct(sf.f)}`, sf.amount, pack.inss.holidaySubsidyInBase);
   const sn = subsidy(input.christmasSubsidy, pack.labour.christmasSubsidyBps);
-  if (sn.amount) earn('SUBNAT', `Subsídio de Natal${pct(sn.f)}`, sn.amount, pack.inss.christmasSubsidyInBase, true);
+  if (sn.amount) subsidyEarning('SUBNAT', `Subsídio de Natal${pct(sn.f)}`, sn.amount, pack.inss.christmasSubsidyInBase);
+  for (const d of deferredSubsidies) subsidyEarning(d.code, d.name, d.amount, d.inInss);
   // Ausências não pagas: valor-hora × horas (arts. 237.º, n.º 7 e 240.º, n.º 2).
   const deductHours = (code: string, name: string, hours: number) => {
     const v = Math.min(base, Math.round(hours * hourly));
@@ -285,8 +309,19 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   const gross = sum(...lines.filter(l => l.kind === 'earning').map(l => l.amountMinor));
   const inssEmployee = applyBps(Math.max(0, inssBase), pack.inss.employeeBps);
   const inssEmployer = applyBps(Math.max(0, inssBase), pack.inss.employerBps);
-  const taxable = Math.max(0, irtBase - inssEmployee);
-  const irt = irtGroupA(taxable, pack);
+  // O INSS que cabe à parte dos subsídios tributada à taxa autónoma sai dessa base, não da base mensal.
+  const flatInss = flatParts.map(p => (p.inInss ? applyBps(p.amount, pack.inss.employeeBps) : 0));
+  const taxable = Math.max(0, irtBase - (inssEmployee - sum(0, ...flatInss)));
+  const exempt = input.incomeTaxExempt === true;
+  const table = exempt ? { amountMinor: 0, bracket: 1 } : irtGroupA(taxable, pack);
+  // Rendimento mensal no escalão isento: os subsídios também ficam isentos.
+  const monthExempt = exempt || pack.irt.brackets[table.bracket - 1]![2] === 0;
+  const flatTaxes = flatParts.map((p, i) =>
+    monthExempt || !flat ? 0 : applyBps(Math.max(0, p.amount - flatInss[i]!), flat.bps),
+  );
+  const irtSubsidy = sum(0, ...flatTaxes);
+  const irt = { amountMinor: table.amountMinor + irtSubsidy, bracket: table.bracket };
+  const taxName = pack.irt.tax === 'IRPS' ? 'IRPS Categoria A' : 'IRT Grupo A';
   lines.push({
     code: 'INSS',
     name: `Segurança Social (${pack.inss.employeeBps / 100}%)`,
@@ -295,9 +330,18 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   });
   lines.push({
     code: 'IRT',
-    name: `IRT Grupo A (escalão ${irt.bracket})`,
+    name: exempt ? `${taxName} (isento)` : `${taxName} (escalão ${table.bracket})`,
     kind: 'deduction',
-    amountMinor: irt.amountMinor,
+    amountMinor: table.amountMinor,
+  });
+  flatParts.forEach((p, i) => {
+    if (!flat) return;
+    lines.push({
+      code: 'IRT_SUB',
+      name: `${pack.irt.tax ?? 'IRT'} — ${p.name.replace(/ \(.*\)$/, '')} (${monthExempt ? 'isento' : `${flat.bps / 100}%`})`,
+      kind: 'deduction',
+      amountMinor: flatTaxes[i]!,
+    });
   });
   const adv = assertMinor(input.advancesMinor ?? 0);
   const itemized = (input.otherDeductions ?? []).filter(d => assertMinor(d.amountMinor, d.name) > 0);
@@ -336,6 +380,7 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
     irtBracket: irt.bracket,
     inssEmployeeMinor: inssEmployee,
     irtMinor: irt.amountMinor,
+    irtSubsidyMinor: irtSubsidy,
     netMinor: net,
     inssEmployerMinor: inssEmployer,
     totalCostMinor: gross + inssEmployer,

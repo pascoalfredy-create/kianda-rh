@@ -3,7 +3,7 @@
 import { MapDisclosure } from '@/components/map-disclosure';
 import { DocumentPrintButton } from '@/components/document-export';
 
-import { formatKz, formatAmount, parseAmount } from '@kianda/core';
+import { formatKz, formatAmount, incomeTaxName, parseAmount } from '@kianda/core';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { send } from '@/lib/client';
@@ -110,7 +110,7 @@ export function CashPlan({ data, editable }: { data: PersonnelCash; editable: bo
                 <th>Recebimentos previstos (Kz)</th>
                 <th className="num">Salários líquidos</th>
                 <th className="num">INSS</th>
-                <th className="num">IRT</th>
+                <th className="num">{incomeTaxName(new Date().getFullYear())}</th>
                 <th className="num">Despesas aprovadas</th>
                 <th className="num">Saldo final</th>
               </tr>

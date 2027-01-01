@@ -1,3 +1,4 @@
+import { incomeTaxName } from '@kianda/core';
 import type { Me } from './api';
 
 export type NavIcon =
@@ -52,7 +53,8 @@ export function navigation(me: Me, counts: { absences: number; expenses: number;
     ]);
     add('Salários', [
       has('payroll', 'finance', 'hr_admin') && item('/processamento', 'Processamento do mês', 'money'),
-      has('payroll', 'finance', 'hr_admin') && item('/obrigacoes', 'IRT e INSS', 'receipt'),
+      has('payroll', 'finance', 'hr_admin') &&
+        item('/obrigacoes', `${incomeTaxName(new Date().getFullYear())} e INSS`, 'receipt'),
       item('/despesas', 'Despesas e ajudas de custo', 'receipt', counts.expenses),
       has('payroll', 'finance', 'hr_admin') && item('/adiantamentos', 'Adiantamentos', 'money'),
       has('payroll', 'finance', 'hr_admin') && item('/cessacoes', 'Cessações', 'doc'),

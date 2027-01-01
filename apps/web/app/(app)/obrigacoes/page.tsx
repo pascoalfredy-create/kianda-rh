@@ -1,7 +1,7 @@
 import { MapDisclosure } from '@/components/map-disclosure';
 
 import { ExportLink } from '@/components/document-export';
-import { formatKz } from '@kianda/core';
+import { formatKz, incomeTaxName } from '@kianda/core';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { api, currentUser } from '@/lib/api';
@@ -54,11 +54,17 @@ export default async function Obrigacoes() {
   const soon = all.filter(o => o.status === 'due_soon');
   const open = all.filter(o => o.status !== 'paid');
 
+  // O imposto do mês fechado mais recente (IRT até Dezembro de 2026, IRPS a partir de Janeiro de 2027).
+  const latest = rows
+    .map(r => r.period)
+    .sort()
+    .at(-1);
+  const tax = incomeTaxName(latest ? Number(latest.slice(0, 4)) : new Date().getFullYear());
   return (
     <>
-      <h1>IRT, INSS e pagamentos</h1>
+      <h1>{tax}, INSS e pagamentos</h1>
       <p className="sub">
-        O que há a pagar depois de fechar o mês: salários, INSS e IRT, com os mapas e o ficheiro do banco.
+        O que há a pagar depois de fechar o mês: salários, INSS e {tax}, com os mapas e o ficheiro do banco.
       </p>
       <div className="grid">
         <div className="card kpi">
@@ -142,7 +148,7 @@ export default async function Obrigacoes() {
                     Folha do INSS (Excel)
                   </ExportLink>
                   <ExportLink className="btn ghost sm" href={`/api/v1/payroll-runs/${r.runId}/maps/irt?format=csv`}>
-                    Resumo IRT (CSV)
+                    Resumo {incomeTaxName(Number(r.period.slice(0, 4)))} (CSV)
                   </ExportLink>
                   {canBankFile && (
                     <ExportLink className="btn ghost sm" href={`/api/v1/payroll-runs/${r.runId}/bank-file`}>
@@ -251,10 +257,13 @@ export default async function Obrigacoes() {
         }),
       )}
       <p className="muted">
-        Prazos: salários até ao último dia do mês processado; INSS até ao dia 10 do mês seguinte; IRT até ao fim do mês
-        seguinte. O mapa da AGT segue os templates oficiais do Portal do Contribuinte (A2.1 com 32 colunas, ou o
-        simplificado) e inclui todos os trabalhadores do mês. A folha do INSS segue a Folha de Remuneração Normal do
-        INSS Virtual. O ficheiro do banco sai em NOME, NIB, VALOR (outros formatos nas Definições).
+        Prazos: salários até ao último dia do mês processado; INSS até ao dia 10 do mês seguinte;{' '}
+        {tax === 'IRPS'
+          ? 'IRPS até ao último dia útil do mês seguinte (o mapa de remunerações é entregue no mês do processamento)'
+          : 'IRT até ao fim do mês seguinte'}
+        . O mapa da AGT segue os templates oficiais do Portal do Contribuinte (A2.1 com 32 colunas, ou o simplificado) e
+        inclui todos os trabalhadores do mês. A folha do INSS segue a Folha de Remuneração Normal do INSS Virtual. O
+        ficheiro do banco sai em NOME, NIB, VALOR (outros formatos nas Definições).
       </p>
     </>
   );

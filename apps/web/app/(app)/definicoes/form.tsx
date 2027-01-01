@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useMutation } from '@/lib/client';
 import { PROVINCES } from '@/lib/types';
-import { AGT_MUNICIPALITIES, formatAmount, parseAmount } from '@kianda/core';
+import { AGT_MUNICIPALITIES, formatAmount, incomeTaxName, parseAmount } from '@kianda/core';
 
 const kzField = (v: FormDataEntryValue | null) => parseAmount(String(v ?? ''));
 const MONTHS = [
@@ -191,8 +191,8 @@ export function SettingsForm({
         />
       </label>
       <p className="muted wide">
-        Valor máximo por dia nas notas de despesas. As ajudas de custo dentro da diária ficam fora do IRT e do INSS
-        (limite legal assinalado para validação).
+        Valor máximo por dia nas notas de despesas. As ajudas de custo dentro da diária ficam fora do{' '}
+        {incomeTaxName(new Date().getFullYear())} e do INSS (limite legal assinalado para validação).
       </p>
       <h3>Portal do colaborador</h3>
       <label className="wide" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

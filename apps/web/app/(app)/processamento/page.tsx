@@ -1,5 +1,5 @@
 import { MapDisclosure } from '@/components/map-disclosure';
-import { formatFxRate, formatKz } from '@kianda/core';
+import { formatFxRate, formatKz, incomeTaxName } from '@kianda/core';
 import { ContextLink as Link } from '@/components/context-link';
 import { redirect } from 'next/navigation';
 import { actorFromApi, api, apiWithActor, ApiError } from '@/lib/api';
@@ -162,15 +162,17 @@ export default async function Processamento({ searchParams }: { searchParams: Pr
 }
 
 function Sheet({ run, editable }: { run: PayrollRunDetail; editable: boolean }) {
+  const tax = incomeTaxName(Number(run.period.slice(0, 4)));
   const t = run.lines.reduce(
     (a, l) => ({
       gross: a.gross + l.grossMinor,
       inss: a.inss + l.inssEmployeeMinor,
       irt: a.irt + l.irtMinor,
+      irtSub: a.irtSub + sumCode(l, 'IRT_SUB'),
       net: a.net + l.netMinor,
       employer: a.employer + l.inssEmployerMinor,
     }),
-    { gross: 0, inss: 0, irt: 0, net: 0, employer: 0 },
+    { gross: 0, inss: 0, irt: 0, irtSub: 0, net: 0, employer: 0 },
   );
   const noIban = run.lines.filter(l => !l.employee.hasIban).length;
   return (
@@ -181,8 +183,11 @@ function Sheet({ run, editable }: { run: PayrollRunDetail; editable: boolean }) 
           <div className="v">{formatKz(t.gross)}</div>
         </div>
         <div className="card kpi">
-          <div className="l">IRT retido</div>
+          <div className="l">{tax} retido</div>
           <div className="v">{formatKz(t.irt)}</div>
+          {tax === 'IRPS' && t.irtSub > 0 && (
+            <small className="muted">dos quais {formatKz(t.irtSub)} sobre férias e Natal</small>
+          )}
         </div>
         <div className="card kpi">
           <div className="l">INSS do trabalhador</div>
@@ -224,7 +229,7 @@ function Sheet({ run, editable }: { run: PayrollRunDetail; editable: boolean }) 
                 <th className="num">Faltas e ausências</th>
                 <th className="num">Ilíquido</th>
                 <th className="num">INSS trabalhador</th>
-                <th className="num">IRT</th>
+                <th className="num">{tax}</th>
                 <th className="num">Outros desc.</th>
                 <th className="num">Líquido</th>
                 <th className="num">INSS empresa</th>
@@ -241,7 +246,10 @@ function Sheet({ run, editable }: { run: PayrollRunDetail; editable: boolean }) 
                     <td>
                       <b>{l.employee.name}</b>
                       <div className="muted">
-                        N.º {l.employee.number} · escalão {l.irtBracket}
+                        N.º {l.employee.number} ·{' '}
+                        {l.breakdown.some(b => b.code === 'IRT' && b.name.endsWith('(isento)'))
+                          ? `isento de ${tax}`
+                          : `escalão ${l.irtBracket}`}
                       </div>
                     </td>
                     <td className="num">{k(sumCode(l, 'BASE'))}</td>
@@ -290,7 +298,12 @@ function Sheet({ run, editable }: { run: PayrollRunDetail; editable: boolean }) 
                       <b>{k(l.grossMinor)}</b>
                     </td>
                     <td className="num">{k(l.inssEmployeeMinor)}</td>
-                    <td className="num">{k(l.irtMinor)}</td>
+                    <td className="num">
+                      {k(l.irtMinor)}
+                      {sumCode(l, 'IRT_SUB') > 0 && (
+                        <div className="muted">{k(sumCode(l, 'IRT_SUB'))} férias/Natal</div>
+                      )}
+                    </td>
                     <td className="num">{k(sumCode(l, 'ADIANT', 'OUTDESC', 'AVISODESC'))}</td>
                     <td className="num">
                       <b style={{ color: 'var(--brand)' }}>{k(l.netMinor)}</b>
@@ -338,8 +351,8 @@ function Sheet({ run, editable }: { run: PayrollRunDetail; editable: boolean }) 
         </MapDisclosure>
       </div>
       <p className="muted" style={{ marginTop: 10 }}>
-        O INSS da empresa acresce ao custo com o pessoal. Os descontos do trabalhador são o seu INSS, o IRT e os outros
-        descontos aplicáveis.
+        O INSS da empresa acresce ao custo com o pessoal. Os descontos do trabalhador são o seu INSS, o {tax} e os
+        outros descontos aplicáveis.
       </p>
       {editable && (
         <p className="muted" style={{ marginTop: 10 }}>
@@ -400,7 +413,11 @@ function Variables({
                       {formatKz(v.amountMinor)}
                     </td>
                     <td className="muted">
-                      {earning ? [v.inInss && 'INSS', v.inIrt && 'IRT'].filter(Boolean).join(' + ') || 'Isento' : '—'}
+                      {earning
+                        ? [v.inInss && 'INSS', v.inIrt && incomeTaxName(Number(period.slice(0, 4)))]
+                            .filter(Boolean)
+                            .join(' + ') || 'Isento'
+                        : '—'}
                     </td>
                     <td className="num">
                       {editable && (
@@ -477,8 +494,9 @@ async function Journal({ period }: { period: string }) {
         </table>
       </MapDisclosure>
       <p className="muted" style={{ padding: '10px 16px' }}>
-        Classe 7 (custos com o pessoal) a débito, por centro de custo; 34 (Estado: IRT e INSS) e 36 (Pessoal:
-        remunerações a pagar, adiantamentos, outros) a crédito. Contas parametrizáveis por empresa.
+        Classe 7 (custos com o pessoal) a débito, por centro de custo; 34 (Estado:{' '}
+        {incomeTaxName(Number(period.slice(0, 4)))} e INSS) e 36 (Pessoal: remunerações a pagar, adiantamentos, outros)
+        a crédito. Contas parametrizáveis por empresa.
       </p>
     </div>
   );

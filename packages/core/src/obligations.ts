@@ -5,6 +5,7 @@
 import { daysBetween, lastDayOfMonth, payrollDeadlines } from './calendar.js';
 import type { Minor } from './money.js';
 import type { CountryPack } from './packs/types.js';
+import { incomeTaxName } from './packs/index.js';
 
 export type ObligationKind = 'salaries' | 'inss' | 'irt';
 export type ObligationStatus = 'paid' | 'overdue' | 'due_soon' | 'open';
@@ -25,6 +26,13 @@ export const OBLIGATION_LABEL: Record<ObligationKind, string> = {
   inss: 'Segurança Social (INSS)',
   irt: 'IRT retido (Grupo A)',
 };
+
+/** Designação da obrigação no período (o imposto retido chama-se IRPS a partir de 2027). */
+export function obligationLabel(kind: ObligationKind, period: string): string {
+  return kind === 'irt' && incomeTaxName(Number(period.slice(0, 4))) === 'IRPS'
+    ? 'IRPS retido (Categoria A)'
+    : OBLIGATION_LABEL[kind];
+}
 
 export function obligationStatus(
   dueDate: string,
@@ -59,7 +67,7 @@ export function payrollObligations(input: {
     const paidAt = input.paid[kind] ?? null;
     return {
       kind,
-      label: OBLIGATION_LABEL[kind],
+      label: kind === 'irt' && input.pack.irt.tax === 'IRPS' ? 'IRPS retido (Categoria A)' : OBLIGATION_LABEL[kind],
       amountMinor,
       dueDate,
       paidAt,

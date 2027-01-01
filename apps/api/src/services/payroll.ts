@@ -741,6 +741,7 @@ function draftEmployeeLine(
       normalWeeklyHours: wp.normalWeeklyHours,
       baseMinor: pay.baseMinor,
       baseLabel: indexed ? indexedBaseLabel(indexed, fxRate) : undefined,
+      incomeTaxExempt: ctx.pack.irt.tax === 'IRPS' && e.incomeTaxExempt,
       mealMinor: pay.mealMinor,
       transportMinor: pay.transportMinor,
       overtimeHours: attendance.overtimeHours,
@@ -858,13 +859,14 @@ async function writeDraftLines(tx: Db, lines: (typeof payrollLines.$inferInsert)
   }
 }
 
-/** Regra de retenção (IRT Grupo A) registada no processamento, para reprodução futura. */
+/** Regra de retenção (IRT Grupo A / IRPS Categoria A) registada no processamento, para reprodução futura. */
 function withholdingRuleOf(pack: DraftContext['pack']) {
   return {
-    tax: 'IRT' as const,
+    tax: pack.irt.tax ?? 'IRT',
     group: 'A' as const,
     packVersion: pack.version,
     allowanceExemptionMinor: pack.irt.allowanceExemptionMinor,
+    ...(pack.irt.subsidyFlatRate ? { subsidyFlatRate: pack.irt.subsidyFlatRate } : {}),
     brackets: pack.irt.brackets.map(([upper, fixed, rateBps, excessFrom]): [number | null, number, number, number] => [
       Number.isFinite(upper) ? upper : null,
       fixed,

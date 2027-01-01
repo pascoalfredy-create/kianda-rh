@@ -94,12 +94,12 @@ describe('processamento salarial', () => {
     expect(n.inssBaseMinor).toBe(kz(300_000));
   });
   it('um ano sem pacote próprio continua com as regras do último publicado (sem esperar pelo OGE)', () => {
-    const jan = calculatePayroll({ period: '2027-01', baseMinor: kz(300_000) }),
-      dez = calculatePayroll({ period: '2026-12', baseMinor: kz(300_000) });
+    const jan = calculatePayroll({ period: '2028-01', baseMinor: kz(300_000) }),
+      dez = calculatePayroll({ period: '2027-12', baseMinor: kz(300_000) });
     expect(jan.netMinor).toBe(dez.netMinor);
-    expect(jan.packVersion).toBe('AO-2027 (regras AO-2026.2)');
-    expect(getPack('AO', 2027).holidays[0]!.date).toBe('2027-01-01');
-    expect(getPack('AO', 2027).carriedFrom).toBe('AO-2026.2');
+    expect(jan.packVersion).toBe('AO-2028 (regras AO-2027.1)');
+    expect(getPack('AO', 2028).holidays[0]!.date).toBe('2028-01-01');
+    expect(getPack('AO', 2028).carriedFrom).toBe('AO-2027.1');
     expect(() => getPack('AO', 2025)).toThrow(PackNotFoundError);
   });
   it('encontra o base para um líquido pretendido', () => {

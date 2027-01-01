@@ -1,7 +1,7 @@
 import {
   getPack,
   luandaDate,
-  OBLIGATION_LABEL,
+  obligationLabel,
   paymentJournal,
   payrollObligations,
   type ObligationKind,
@@ -131,7 +131,7 @@ export async function registerPayment(
   if (input.expectedAmountMinor !== undefined && input.expectedAmountMinor !== amount) {
     throw new DomainError(
       'valor_diferente',
-      `O valor do extracto não coincide com ${OBLIGATION_LABEL[kind]} de ${run.period}`,
+      `O valor do extracto não coincide com ${obligationLabel(kind, run.period)} de ${run.period}`,
       400,
     );
   }
@@ -163,7 +163,10 @@ export async function registerPayment(
       .from(payrollPayments)
       .where(and(eq(payrollPayments.runId, run.id), eq(payrollPayments.kind, kind)));
     if (exists)
-      throw new DomainError('ja_pago', `${OBLIGATION_LABEL[kind]} de ${run.period} já está registado como pago`);
+      throw new DomainError(
+        'ja_pago',
+        `${obligationLabel(kind, run.period)} de ${run.period} já está registado como pago`,
+      );
     const used = await tx
       .select({ r: journalEntries.reference })
       .from(journalEntries)
@@ -172,7 +175,7 @@ export async function registerPayment(
     const entry = paymentJournal(
       paidOn,
       ref,
-      `Pagamento ${OBLIGATION_LABEL[kind]} ${run.period}${input.reference ? ` (${input.reference})` : ''}`,
+      `Pagamento ${obligationLabel(kind, run.period)} ${run.period}${input.reference ? ` (${input.reference})` : ''}`,
       payable,
       amount,
       acc,

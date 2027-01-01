@@ -15,6 +15,7 @@ import {
   bankFromIban,
   csvMoney,
   getPack,
+  incomeTaxName,
   luandaDate,
   nbaFromIban,
   toCsv,
@@ -164,7 +165,7 @@ export function obligationRoutes() {
     });
   });
 
-  /** Mapa de IRT (Grupo A) por colaborador. JSON ou CSV (?format=csv). */
+  /** Mapa de IRT (Grupo A) / IRPS (Categoria A, a partir de 2027) por colaborador. JSON ou CSV (?format=csv). */
   app.get('/v1/payroll-runs/:id/maps/irt', requireRole(...READERS), async c => {
     const actor = c.get('actor');
     const db = getDb();
@@ -175,9 +176,18 @@ export function obligationRoutes() {
       .innerJoin(employees, eq(employees.id, payrollLines.employeeId))
       .where(eq(payrollLines.runId, run.id))
       .orderBy(asc(employees.number));
+    const tax = incomeTaxName(Number(run.period.slice(0, 4)));
     const data = rows.map(({ l, e }) => {
       const taxable = taxableFromBreakdown(l, run.period);
-      const taxableBeforeInss = taxable ? taxable + l.inssEmployeeMinor : null;
+      const items = l.breakdown as { code: string; kind: string; amountMinor: number }[];
+      // IRPS: férias e Natal tributados à parte (taxa autónoma) — não são isentos nem entram na matéria colectável mensal.
+      const subsidyTax = items.filter(b => b.code === 'IRT_SUB').reduce((s, b) => s + b.amountMinor, 0);
+      const flatBase = items.some(b => b.code === 'IRT_SUB')
+        ? items
+            .filter(b => b.kind === 'earning' && ['SUBFER', 'SUBFERPROP', 'SUBNAT'].includes(b.code))
+            .reduce((s, b) => s + Math.max(0, b.amountMinor), 0)
+        : 0;
+      const taxableBeforeInss = taxable ? taxable + l.inssEmployeeMinor + flatBase : null;
       return {
         number: e.number,
         name: e.name,
@@ -187,6 +197,7 @@ export function obligationRoutes() {
         inss: l.inssEmployeeMinor,
         taxable,
         bracket: l.irtBracket,
+        subsidyTax,
         irt: l.irtMinor,
       };
     });
@@ -202,7 +213,8 @@ export function obligationRoutes() {
             'INSS (3%)',
             'Matéria colectável',
             'Escalão',
-            'IRT retido',
+            ...(tax === 'IRPS' ? ['Imposto sobre férias/Natal'] : []),
+            `${tax} retido`,
           ],
           [
             ...data.map(d => [
@@ -214,6 +226,7 @@ export function obligationRoutes() {
               csvMoney(d.inss),
               csvMoney(d.taxable),
               d.bracket,
+              ...(tax === 'IRPS' ? [csvMoney(d.subsidyTax)] : []),
               csvMoney(d.irt),
             ]),
             [
@@ -225,14 +238,15 @@ export function obligationRoutes() {
               csvMoney(data.reduce((s, d) => s + d.inss, 0)),
               csvMoney(data.reduce((s, d) => s + d.taxable, 0)),
               '',
+              ...(tax === 'IRPS' ? [csvMoney(data.reduce((s, d) => s + d.subsidyTax, 0))] : []),
               csvMoney(data.reduce((s, d) => s + d.irt, 0)),
             ],
           ],
         ),
-        `mapa-irt-${run.period}.csv`,
+        `mapa-${tax.toLowerCase()}-${run.period}.csv`,
       );
     }
-    return c.json({ period: run.period, rows: data, totalIrt: data.reduce((s, d) => s + d.irt, 0) });
+    return c.json({ period: run.period, tax, rows: data, totalIrt: data.reduce((s, d) => s + d.irt, 0) });
   });
 
   /**

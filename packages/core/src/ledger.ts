@@ -29,7 +29,7 @@ export const ACCOUNT_ROLES: Record<
     expectedClass: '7',
     group: 'Custos com o pessoal',
   },
-  irtPayable: { label: 'Estado — IRT retido a pagar', expectedClass: '3', group: 'Terceiros' },
+  irtPayable: { label: 'Estado — IRT/IRPS retido a pagar', expectedClass: '3', group: 'Terceiros' },
   socialSecurityPayable: { label: 'Segurança Social — INSS a pagar', expectedClass: '3', group: 'Terceiros' },
   netPayable: { label: 'Pessoal — remunerações a pagar', expectedClass: '3', group: 'Terceiros' },
   advances: { label: 'Pessoal — adiantamentos', expectedClass: '3', group: 'Terceiros' },
