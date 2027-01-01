@@ -1336,22 +1336,26 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticação, perfis e fluxo de ne
   describe('finanças de pessoal (entrega 7)', () => {
     const get = (cookie: string, url: string) => app.inject({ method: 'GET', url, headers: as(cookie) });
     const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
+    // Pagamentos do processamento de Outubro de 2026 feitos "hoje": o intervalo acompanha a data em que os testes correm.
+    const ledgerTo = today > '2026-12-31' ? today : '2026-12-31';
+    // O IRT de Outubro de 2026 é pago num dia que a conciliação bancária (mais abaixo) ainda aceita para esse mês.
+    const irtPaidOn = today < '2026-12-20' ? today : '2026-12-20';
 
     it('balancete do período equilibrado, com saldos devedores e credores', async () => {
-      expect((await get(employeeUser, '/v1/ledger/trial-balance?from=2026-10-01&to=2026-12-31')).statusCode).toBe(403);
-      const tb = (await get(financeUser, '/v1/ledger/trial-balance?from=2026-10-01&to=2026-12-31')).json();
+      expect((await get(employeeUser, `/v1/ledger/trial-balance?from=2026-10-01&to=${ledgerTo}`)).statusCode).toBe(403);
+      const tb = (await get(financeUser, `/v1/ledger/trial-balance?from=2026-10-01&to=${ledgerTo}`)).json();
       expect(tb.totals.balanced).toBe(true);
       const acc = (code: string) => tb.rows.find((r: { account: string }) => r.account === code);
       expect(acc('72.2.1').closingMinor).toBeGreaterThan(0);
       expect(acc('34.3').closingMinor).toBeLessThan(0);
       expect(acc('43.1').closingMinor).toBe(0); // pagamento de salários e respectivo estorno
       expect(acc('72.2.1').label).toBe('Remunerações do pessoal — vencimento base');
-      const csv = (await get(financeUser, '/v1/ledger/trial-balance?from=2026-10-01&to=2026-12-31&format=csv')).body;
+      const csv = (await get(financeUser, `/v1/ledger/trial-balance?from=2026-10-01&to=${ledgerTo}&format=csv`)).body;
       expect(csv.replace(/^\uFEFF/, '').startsWith('Conta;Descrição;Saldo inicial devedor')).toBe(true);
     });
 
     it('razão da conta com saldo acumulado', async () => {
-      const r = (await get(financeUser, '/v1/ledger/account?code=36.1.2&from=2026-10-01&to=2026-12-31')).json();
+      const r = (await get(financeUser, `/v1/ledger/account?code=36.1.2&from=2026-10-01&to=${ledgerTo}`)).json();
       expect(r.movements.length).toBeGreaterThanOrEqual(4);
       expect(r.closingMinor).toBe(r.movements.at(-1).balanceMinor);
     });
@@ -1378,10 +1382,10 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticação, perfis e fluxo de ne
         method: 'POST',
         url: `/v1/payroll-runs/${oct}/payments`,
         headers: as(financeUser),
-        payload: { kind: 'irt', paidOn: today },
+        payload: { kind: 'irt', paidOn: irtPaidOn },
       });
       expect(pay.statusCode).toBe(201);
-      const je = (await get(financeUser, `/v1/ledger/journal?from=${today}&to=${today}&source=payroll_payment`))
+      const je = (await get(financeUser, `/v1/ledger/journal?from=${irtPaidOn}&to=${irtPaidOn}&source=payroll_payment`))
         .json()
         .find((j: { reference: string }) => j.reference === 'PG-IRT-202610');
       expect(je.lines.map((l: { account: string }) => l.account)).toEqual(['34.3', '43.1.2']);
@@ -1426,6 +1430,9 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticação, perfis e fluxo de ne
     const post = (cookie: string, url: string, payload: object) =>
       app.inject({ method: 'POST', url, headers: as(cookie), payload });
     const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
+    // O extracto de Outubro de 2026 tem de ficar dentro da janela de conciliação (até 60 dias após o prazo),
+    // seja qual for o dia em que os testes correm.
+    const bankDay = today < '2026-12-20' ? today : '2026-12-20';
     const pt = (d: string) => d.split('-').reverse().join('/');
     const kzs = (m: number) => {
       const v = (Math.abs(m) / 100).toFixed(2).split('.');
@@ -1466,10 +1473,10 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticação, perfis e fluxo de ne
       salaries = obl.obligations.find((o: { kind: string }) => o.kind === 'salaries').amountMinor;
       irt = obl.obligations.find((o: { kind: string }) => o.kind === 'irt').amountMinor;
       const rows = [
-        [today, 'TRF RECEBIDA CLIENTE', 0, 50_000_000],
-        [today, 'PAG AGT IRT GRUPO A 10/2026', irt, 0],
-        [today, 'TRF SALARIOS 10/2026', salaries, 0],
-        [today, 'COMISSAO MANUTENCAO', 150_000, 0],
+        [bankDay, 'TRF RECEBIDA CLIENTE', 0, 50_000_000],
+        [bankDay, 'PAG AGT IRT GRUPO A 10/2026', irt, 0],
+        [bankDay, 'TRF SALARIOS 10/2026', salaries, 0],
+        [bankDay, 'COMISSAO MANUTENCAO', 150_000, 0],
       ] as const;
       let bal = 100_000_000;
       const lines = rows.map(([d, desc, deb, cred]) => {
@@ -1525,7 +1532,7 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticação, perfis e fluxo de ne
         lineIds: sal.candidate.lineIds,
       });
       expect(r.statusCode).toBe(201);
-      expect(r.json()).toMatchObject({ paidOn: today, reference: 'TRF SALARIOS 10/2026', bankAccountId: accountId });
+      expect(r.json()).toMatchObject({ paidOn: bankDay, reference: 'TRF SALARIOS 10/2026', bankAccountId: accountId });
       const o = (await get(financeUser, '/v1/obligations'))
         .json()
         .find((x: { period: string }) => x.period === '2026-10')
@@ -1913,7 +1920,7 @@ describe.skipIf(!process.env.DATABASE_URL)('autenticação, perfis e fluxo de ne
       const t = (await get(owner, '/v1/document-templates')).json();
       expect(t.templates.find((x: { key: string }) => x.key === 'declaracao_servico')).toMatchObject({
         source: 'kianda',
-        version: expect.stringMatching(/^AO-2026/),
+        version: expect.stringMatching(/^AO-20\d\d/),
       });
       const p = (
         await post(owner, '/v1/documents/preview', {
